@@ -32,6 +32,8 @@ class ClientesController
      */
     public function index(): void
     {
+        Auth::requirePermission('clientes.ver');
+
         $busqueda = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
         $filtroEstado = isset($_GET['estado']) && is_string($_GET['estado']) ? trim($_GET['estado']) : 'todos';
         if (!in_array($filtroEstado, ['todos', 'activos', 'inactivos'], true)) {
@@ -58,6 +60,8 @@ class ClientesController
      */
     public function nuevo(): void
     {
+        Auth::requirePermission('clientes.crear');
+
         $this->renderView('formulario', [
             'esEdicion' => false,
             'cliente'   => null,
@@ -71,6 +75,7 @@ class ClientesController
      */
     public function guardarNuevo(): void
     {
+        Auth::requirePermission('clientes.crear');
         Csrf::validateRequest();
         $input = $this->obtenerDatosPeticion();
         $resultado = $this->service->crearCliente($input);
@@ -114,6 +119,7 @@ class ClientesController
      */
     public function detalle(string $id): void
     {
+        Auth::requirePermission('clientes.ver');
         $cliente = $this->service->obtenerCliente($id);
         if ($cliente === null) {
             $this->renderNotFound($id);
@@ -130,6 +136,7 @@ class ClientesController
      */
     public function editar(string $id): void
     {
+        Auth::requirePermission('clientes.editar');
         $cliente = $this->service->obtenerCliente($id);
         if ($cliente === null) {
             $this->renderNotFound($id);
@@ -149,6 +156,7 @@ class ClientesController
      */
     public function guardarEdicion(string $id): void
     {
+        Auth::requirePermission('clientes.editar');
         Csrf::validateRequest();
         $cliente = $this->service->obtenerCliente($id);
         if ($cliente === null) {
@@ -194,6 +202,7 @@ class ClientesController
      */
     public function cambiarEstado(string $id): void
     {
+        Auth::requirePermission('clientes.editar');
         Csrf::validateRequest();
         $cliente = $this->service->obtenerCliente($id);
         if ($cliente === null) {

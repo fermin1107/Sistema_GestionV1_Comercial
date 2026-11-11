@@ -19,6 +19,7 @@ class CategoriasController
 
     public function index(): void
     {
+        Auth::requirePermission('articulos.ver');
         $categorias = $this->categoriaService->listar();
         $flashSuccess = $_SESSION['flash_articulos_success'] ?? null;
         $flashError   = $_SESSION['flash_articulos_error'] ?? null;
@@ -48,6 +49,7 @@ class CategoriasController
 
     public function guardar(): void
     {
+        Auth::requirePermission('articulos.editar');
         Csrf::validateRequest();
         $id = isset($_POST['id']) && trim((string)$_POST['id']) !== '' ? trim((string)$_POST['id']) : null;
         $nombre = trim((string)($_POST['nombre'] ?? ''));
@@ -78,6 +80,7 @@ class CategoriasController
 
     public function toggleEstado(string $id): void
     {
+        Auth::requirePermission('articulos.editar');
         Csrf::validateRequest();
         $res = $this->categoriaService->toggleEstado($id);
 
@@ -100,6 +103,7 @@ class CategoriasController
 
     public function eliminar(?string $id = null): void
     {
+        Auth::requireRole('admin');
         Csrf::validateRequest();
         if (!Auth::isAdmin()) {
             if ($this->esperaJson()) {

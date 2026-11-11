@@ -30,6 +30,8 @@ class StockController
      */
     public function index(): void
     {
+        Auth::requirePermission('stock.ver');
+
         $busqueda = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : null;
         $categoria = isset($_GET['categoria']) && is_string($_GET['categoria']) ? trim($_GET['categoria']) : null;
         $proveedor = isset($_GET['proveedor']) && is_string($_GET['proveedor']) ? trim($_GET['proveedor']) : null;
@@ -74,6 +76,7 @@ class StockController
      */
     public function kardex(string $id): void
     {
+        Auth::requirePermission('stock.ver');
         $kardex = $this->service->obtenerKardex($id);
         if ($kardex === null) {
             $this->renderNotFound($id);
@@ -106,6 +109,7 @@ class StockController
      */
     public function configurar(): void
     {
+        Auth::requirePermission('stock.ajustar');
         Csrf::validateRequest();
         $input = $this->obtenerInput();
         $usuario = Auth::username() ?? 'sistema';
@@ -244,6 +248,7 @@ class StockController
      */
     public function consumoObra(): void
     {
+        Auth::requirePermission('stock.ver');
         $obra = isset($_GET['obra']) && is_string($_GET['obra']) ? trim($_GET['obra']) : '';
         if ($obra === '') {
             header('Content-Type: application/json; charset=utf-8');
@@ -264,6 +269,7 @@ class StockController
      */
     public function buscarArticulosApi(): void
     {
+        Auth::requirePermission('stock.ver');
         $termino = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
         $resultados = $this->service->buscarArticulosParaStock($termino, 30);
 

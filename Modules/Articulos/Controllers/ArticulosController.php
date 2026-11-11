@@ -43,6 +43,8 @@ class ArticulosController
      */
     public function index(): void
     {
+        Auth::requirePermission('articulos.ver');
+
         $busqueda = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
         $filtroTipo = isset($_GET['tipo']) ? trim((string)$_GET['tipo']) : '';
         $filtroProveedor = isset($_GET['proveedor']) ? trim((string)$_GET['proveedor']) : '';
@@ -120,6 +122,7 @@ class ArticulosController
      */
     public function guardar(): void
     {
+        Auth::requirePermission('articulos.editar');
         Csrf::validateRequest();
         $id = isset($_POST['id']) && trim((string)$_POST['id']) !== '' ? trim((string)$_POST['id']) : null;
         $usuario = Auth::user()['name'] ?? 'admin';
@@ -252,6 +255,7 @@ class ArticulosController
      */
     public function toggleEstado(string $id): void
     {
+        Auth::requirePermission('articulos.editar');
         Csrf::validateRequest();
         $usuario = Auth::user()['name'] ?? 'admin';
         $resultado = $this->articulosService->toggleEstado($id, $usuario);
@@ -282,6 +286,7 @@ class ArticulosController
      */
     public function eliminar(?string $id = null): void
     {
+        Auth::requireRole('admin');
         Csrf::validateRequest();
         $targetId = trim((string)($id ?? $_POST['id'] ?? $_GET['id'] ?? ''));
 
@@ -340,6 +345,7 @@ class ArticulosController
      */
     public function buscar(): void
     {
+        Auth::requirePermission('articulos.ver');
         $termino = isset($_GET['q']) ? trim((string)$_GET['q']) : '';
         $resultados = $this->articulosService->buscar($termino);
 
@@ -358,6 +364,7 @@ class ArticulosController
      */
     public function detalle(string $id): void
     {
+        Auth::requirePermission('articulos.ver');
         $art = $this->articulosService->obtenerPorId($id);
         if ($art === null) {
             $art = $this->articulosService->obtenerPorCodigo($id);
