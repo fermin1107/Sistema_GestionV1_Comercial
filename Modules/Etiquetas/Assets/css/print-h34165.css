@@ -1,0 +1,299 @@
+/* ==========================================================================
+   HOJA A4 - FORMATO HÚSARES H34165 (38.1 mm x 21.2 mm - 65 ETIQUETAS)
+   5 columnas x 13 filas por pliego A4 estándar (210 mm x 297 mm)
+   Misma composición visual y jerarquía obligatoria adaptada a 38.1 x 21.2 mm
+   ========================================================================== */
+
+@page {
+    size: A4 portrait;
+    margin: 0;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    background: #525659;
+    font-family: Arial, Helvetica, sans-serif;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+/* BARRA FLOTANTE DE ACCIONES NO IMPRIMIBLE */
+.no-print-toolbar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 50px;
+    background: #0f172a;
+    color: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    z-index: 9999;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.no-print-toolbar a {
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.no-print-toolbar a:hover {
+    color: #ffffff;
+}
+
+.btn-imprimir-flotante {
+    background: #d97706;
+    color: #ffffff;
+    border: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.btn-imprimir-flotante:hover {
+    background: #b45309;
+}
+
+/* CONTENEDOR DE PÁGINAS A4 EN PANTALLA */
+.sheet-wrapper {
+    padding-top: 66px;
+    padding-bottom: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 24px;
+}
+
+/* PLIEGO A4 EXACTO */
+.sheet-a4 {
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);
+    padding-top: 10.7mm;
+    padding-bottom: 10.7mm;
+    padding-left: 4.75mm;
+    padding-right: 4.75mm;
+    display: grid;
+    grid-template-columns: repeat(5, 38.1mm);
+    grid-template-rows: repeat(13, 21.2mm);
+    column-gap: 2.5mm;
+    row-gap: 0mm;
+    page-break-after: always;
+    overflow: hidden;
+}
+
+.sheet-a4:last-child {
+    page-break-after: auto;
+}
+
+/* ETIQUETA A4 INDIVIDUAL (38.1 mm x 21.2 mm) */
+.etiqueta {
+    box-sizing: border-box;
+    overflow: hidden;
+    background: #ffffff;
+    color: #000000;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+.etiqueta-a4 {
+    width: 38.1mm;
+    height: 21.2mm;
+    max-height: 21.2mm;
+    padding: 0.9mm 1.0mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #ffffff;
+    border: 0.15mm dotted rgba(0, 0, 0, 0.12);
+}
+
+.etiqueta-a4.vacia {
+    border: 0.15mm dotted rgba(0, 0, 0, 0.04);
+}
+
+/* FILA 1 — ENCABEZADO */
+.etiqueta-header {
+    height: 2.8mm;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    white-space: nowrap;
+    line-height: 1;
+}
+
+.marca {
+    font-weight: 800;
+    font-size: 5.4pt;
+    letter-spacing: 0.2px;
+    text-transform: uppercase;
+}
+
+.presupuesto {
+    font-weight: 800;
+    font-size: 5.7pt;
+    font-family: Arial, Helvetica, sans-serif;
+}
+
+/* LÍNEA HORIZONTAL NARANJA MURANO */
+.marca-line {
+    height: 0.5mm;
+    background: #d97706;
+    width: 100%;
+}
+
+/* FILA 2 — CONTENIDO PRINCIPAL */
+.etiqueta-main {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    min-height: 11.2mm;
+    height: 11.2mm;
+    overflow: hidden;
+    gap: 0;
+}
+
+.tipologia {
+    flex-shrink: 0;
+    font-weight: 900;
+    line-height: .85;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    color: #000000;
+    padding-right: 1.2mm;
+    font-size: 11.5pt;
+}
+
+.tipologia.tipo-xl {
+    font-size: 11.5pt;
+}
+
+.tipologia.tipo-lg {
+    font-size: 11.5pt;
+}
+
+.tipologia.tipo-md {
+    font-size: 10pt;
+}
+
+.tipologia.tipo-sm {
+    font-size: 8.5pt;
+}
+
+.separador {
+    flex-shrink: 0;
+    width: 0.25mm;
+    min-width: 0.25mm;
+    max-width: 0.25mm;
+    height: 70%;
+    align-self: center;
+    background: #94a3b8;
+    margin: 0;
+}
+
+.cliente {
+    flex: 1 1 0%;
+    min-width: 0;
+    padding-left: 1.2mm;
+    font-weight: 900;
+    font-size: 8.6pt;
+    line-height: .92;
+    overflow: hidden;
+    text-transform: uppercase;
+    max-height: 2.1em;
+    word-break: normal;
+    overflow-wrap: normal;
+    color: #000000;
+}
+
+/* FILA 3 — INFORMACIÓN TÉCNICA */
+.etiqueta-footer {
+    height: 2.8mm;
+    border-top: 0.25mm solid #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 1.0mm;
+    white-space: nowrap;
+    overflow: hidden;
+    line-height: 1;
+    padding-top: 0.25mm;
+}
+
+.abertura {
+    font-weight: 700;
+    font-size: 5.2pt;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.punto {
+    font-size: 5.2pt;
+    color: #94a3b8;
+}
+
+.medidas {
+    font-weight: 600;
+    font-size: 5.2pt;
+    font-family: Arial, Helvetica, sans-serif;
+    white-space: nowrap;
+}
+
+/* REGLAS DE IMPRESIÓN */
+@media print {
+    body {
+        background: transparent !important;
+        margin: 0 !important;
+        padding: 0 !important;
+    }
+
+    .no-print-toolbar {
+        display: none !important;
+    }
+
+    .sheet-wrapper {
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
+        gap: 0 !important;
+    }
+
+    .sheet-a4 {
+        margin: 0 !important;
+        box-shadow: none !important;
+        page-break-after: always !important;
+        break-after: page !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    .sheet-a4:last-child {
+        page-break-after: auto !important;
+        break-after: auto !important;
+    }
+
+    .etiqueta-a4 {
+        border: none !important;
+        box-shadow: none !important;
+    }
+
+    .etiqueta-a4.vacia {
+        border: none !important;
+        background: transparent !important;
+    }
+}

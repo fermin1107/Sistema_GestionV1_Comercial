@@ -1,0 +1,13 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Si la petición ya está apuntando a la carpeta public, no reescribir
+    RewriteCond %{REQUEST_URI} /public/ [NC]
+    RewriteRule ^ - [L]
+
+    # Redirigir la raíz del proyecto hacia public/
+    RewriteRule ^$ public/ [L]
+
+    # Redirigir cualquier otra ruta hacia public/ preservando los parámetros
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

@@ -1,0 +1,3 @@
+# database/importers
+# Ubicación reservada para importadores de datos legacy (ej: JSON Murano -> MySQL Sistema_GestionV1).
+# Los importadores están separados del runtime normal de la aplicación.

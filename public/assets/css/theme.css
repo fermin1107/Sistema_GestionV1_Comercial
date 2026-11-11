@@ -1,0 +1,93 @@
+/**
+ * MuranoV2 - Theme & Design Tokens
+ * Identidad visual oficial Murano Proyectos (Estética Corporativa High-End):
+ * Fondo gris cálido muy claro / blanco roto, superficies blancas puras,
+ * sidebar grafito / carbón muy oscuro y acentos en naranja Murano cálido.
+ * SIN azul como color principal.
+ */
+
+:root {
+    /* Identidad de Marca Murano Proyectos (Naranja Murano / Ámbar Cálido) */
+    --brand-primary: #d97706;        /* Naranja Murano / Ámbar noble */
+    --brand-primary-hover: #b45309;  /* Naranja ámbar profundo hover */
+    --brand-primary-soft: #fffbeb;   /* Fondo tenue muy cálido */
+    --brand-accent: #f59e0b;         /* Naranja / Oro cálido de acento */
+    --brand-gold: #fbbf24;           /* Acento luminoso */
+
+    /* Sidebar Grafito / Carbón Muy Oscuro (Referencia Visual Corporativa) */
+    --sidebar-bg: #14171a;           /* Grafito carbón profundo (#121517) */
+    --sidebar-bg-hover: rgba(255, 255, 255, 0.05); /* Hover sutil transparente */
+    --sidebar-bg-active: rgba(217, 119, 6, 0.12); /* Fondo activo cálido con acento */
+    --sidebar-width: 260px;          /* Ancho estándar del sidebar */
+    --sidebar-text: #f1f5f9;         /* Blanco roto / alto contraste */
+    --sidebar-text-muted: #94a3b8;   /* Gris neutro para items secundarios */
+    --sidebar-border: rgba(255, 255, 255, 0.06); /* Borde sutil oscuro */
+
+    /* Estructura y Superficies Claras (Gris cálido muy claro / Blanco roto) */
+    --page-bg: #f8fafc;              /* Fondo de página gris cálido muy limpio */
+    --surface: #ffffff;              /* Superficies y tarjetas blancas puras */
+    --surface-secondary: #f1f5f9;    /* Superficies secundarias muy suaves */
+    --surface-hover: #e2e8f0;        /* Hover sutil sobre superficies */
+    --surface-input: #ffffff;        /* Fondo blanco nítido para inputs */
+
+    /* Tipografía y Textos Corporativos */
+    --text-primary: #0f172a;         /* Gris carbón casi negro (slate-900) */
+    --text-secondary: #334155;       /* Gris neutro corporativo legible (slate-700) */
+    --text-muted: #64748b;           /* Texto atenuado y descripciones (slate-500) */
+    --text-dim: #94a3b8;             /* Etiquetas y placeholders discretos (slate-400) */
+    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+    /* Bordes y Separadores Muy Suaves */
+    --border: #e2e8f0;               /* Borde neutro limpio */
+    --border-strong: #cbd5e1;        /* Borde marcado sutil */
+    --border-focus: #f59e0b;         /* Foco de inputs (naranja Murano) */
+
+    /* Estados Semánticos Informativos (Sin azul como color principal) */
+    --success: #059669;              /* Verde esmeralda (Confirmado / Aprobado) */
+    --success-soft: #ecfdf5;         /* Fondo tenue de éxito */
+    --success-border: #a7f3d0;
+    --warning: #d97706;              /* Ámbar cálido (En revisión / Borrador) */
+    --warning-soft: #fffbeb;         /* Fondo tenue de aviso */
+    --warning-border: #fde68a;
+    --danger: #dc2626;               /* Rojo suave (Rechazado / Error) */
+    --danger-soft: #fef2f2;          /* Fondo tenue de peligro */
+    --danger-border: #fecaca;
+    --info: #475569;                 /* Neutro pizarra corporativo (en reemplazo de azul saturado) */
+    --info-soft: #f1f5f9;
+    --info-border: #cbd5e1;
+
+    /* Radios Coherentes y Suaves */
+    --radius-sm: 6px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --radius-pill: 9999px;
+
+    /* Sombras Mínimas y Refinadas */
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.03);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.06), 0 4px 6px -4px rgba(0, 0, 0, 0.02);
+
+    /* Alturas y Espaciados Estándar */
+    --header-height: 64px;
+
+    /* Mapeo Retrocompatible de Tokens Anteriores */
+    --bg-body: var(--page-bg);
+    --bg-sidebar: var(--sidebar-bg);
+    --bg-sidebar-hover: var(--sidebar-bg-hover);
+    --bg-header: var(--surface);
+    --bg-card: var(--surface);
+    --bg-card-subtle: var(--surface-secondary);
+    --bg-card-hover: var(--surface-hover);
+    --bg-input: var(--surface-input);
+    --border-color: var(--border);
+    --border-light: var(--border-strong);
+    --text-main: var(--text-primary);
+    --accent-blue: var(--info);
+    --accent-sky: var(--info);
+    --accent-indigo: var(--info);
+    --accent-green: var(--success);
+    --accent-emerald: var(--success);
+    --accent-amber: var(--brand-accent);
+    --accent-rose: var(--danger);
+}

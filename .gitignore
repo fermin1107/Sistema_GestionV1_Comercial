@@ -1,0 +1,99 @@
+# ==========================================
+# MURANO V2 - ARCHIVOS NO VERSIONADOS
+# ==========================================
+
+# Dependencias Composer
+/vendor/
+
+# ==========================================
+# DATOS OPERATIVOS / CLIENTES
+# ==========================================
+
+# Excel originales y temporales
+/storage/originales/*
+!/storage/originales/.gitkeep
+
+# Presupuestos procesados, JSON, imÃ¡genes y backups
+/storage/procesados/*
+!/storage/procesados/.gitkeep
+
+# Backups SQL
+/storage/backups/*
+!/storage/backups/.gitkeep
+!/storage/backups/.htaccess
+
+# PDFs generados
+/storage/pdf/*
+!/storage/pdf/.gitkeep
+
+# Logs
+/storage/logs/*
+!/storage/logs/.gitkeep
+
+# ==========================================
+# CONFIGURACION LOCAL / SECRETOS
+# ==========================================
+
+.env
+.env.*
+!.env.example
+config/database.local.php
+config/database_local.php
+
+# ==========================================
+# TEMPORALES DEL SISTEMA
+# ==========================================
+
+*.tmp
+*.temp
+*.log
+*.sql
+!database/base/*.sql
+/scratch/
+
+# ==========================================
+# WINDOWS / MAC / IDE
+# ==========================================
+
+Thumbs.db
+.DS_Store
+# Clientes
+/storage/clientes/*
+!/storage/clientes/.gitkeep
+
+# Facturacion
+/storage/facturacion/*
+!/storage/facturacion/.gitkeep
+
+# IDE / Gemini
+.gemini/
+
+# Tests cookies
+tests/test_cookie_*.txt
+storage/lista_precios/temp/*
+!storage/lista_precios/temp/.gitkeep
+
+
+# SEGURIDAD - MURANOV2
+/config/*database*local*.php
+/_backup_antes_de_cambios/
+/_storage/
+/storage/
+/vendor/
+.env
+.env.*
+*.sql
+*.zip
+*.rar
+*.7z
+
+
+# ARCHIVOS PRIVADOS - MURANOV2
+/docs/backup_conversaciones/
+/Datos_del_sistema/
+/public/uploads/*
+!/public/uploads/.htaccess
+
+# Plantilla local pendiente de revisión
+/config/database.local.php.example
+

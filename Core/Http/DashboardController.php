@@ -1,0 +1,65 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Http;
+
+use App\Modules\Presupuestos\Repositories\MySqlPresupuestoRepository;
+
+/**
+ * DashboardController
+ *
+ * Controlador del panel general de MuranoV2.
+ * Carga información liviana del estado actual y renderiza el Dashboard principal.
+ */
+class DashboardController
+{
+    public function index(): void
+    {
+        $company = company();
+
+        $repo = new MySqlPresupuestoRepository();
+        $p95288 = $repo->getById('95288');
+
+        $presupuestoNumero = $p95288 ? $p95288->numero : '95288';
+        $presupuestoEstado = $p95288 ? $p95288->estado : 'borrador';
+        $presupuestoCliente = $p95288 ? ($p95288->cliente['nombre'] ?? 'Sin especificar') : 'UCES';
+        $presupuestoObra = $p95288 ? ($p95288->obra['nombre'] ?? 'Sin especificar') : 'PARAGUAY 1338';
+        $presupuestoTotal = $p95288 ? ($p95288->totales['total_calculado'] ?? null) : null;
+        $presupuestoCantItems = $p95288 ? count($p95288->tipologias) : 7;
+
+        $kpis = null;
+        $desglose = null;
+        $evolucion = null;
+        if (\App\Core\Auth\Auth::isAdmin()) {
+            try {
+                $periodo = isset($_GET['periodo']) && is_string($_GET['periodo']) ? trim($_GET['periodo']) : 'todo';
+                $desde = isset($_GET['desde']) && is_string($_GET['desde']) ? trim($_GET['desde']) : null;
+                $hasta = isset($_GET['hasta']) && is_string($_GET['hasta']) ? trim($_GET['hasta']) : null;
+
+                $allowedPeriodos = ['hoy', '7dias', 'mes', 'mes_anterior', 'anio', 'todo', 'personalizado'];
+                if (!in_array($periodo, $allowedPeriodos, true)) {
+                    $periodo = 'todo';
+                }
+
+                $statsService = new \App\Modules\Estadisticas\Services\EstadisticasService();
+                $kpis = $statsService->getKpisGlobales($periodo, $desde, $hasta);
+                $desglose = $statsService->getDesgloseModulos($periodo, $desde, $hasta);
+                $evolucion = $statsService->getEvolucionMensual(6);
+            } catch (\Throwable) {
+                $kpis = null;
+                $desglose = null;
+                $evolucion = null;
+            }
+        }
+
+        $pageTitle = 'Inicio &bull; ' . company('nombre_comercial', 'Sistema de Gestión');
+        $activeNav = 'inicio';
+
+        ob_start();
+        require dirname(__DIR__) . '/UI/Dashboard/index.php';
+        $content = ob_get_clean();
+
+        require dirname(__DIR__) . '/UI/Layout/app.php';
+    }
+}

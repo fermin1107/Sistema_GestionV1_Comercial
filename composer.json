@@ -1,0 +1,15 @@
+{
+    "require": {
+        "phpoffice/phpspreadsheet": "^5.10"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\Core\\": "Core/",
+            "App\\Modules\\": "Modules/",
+            "Database\\": "database/"
+        },
+        "files": [
+            "Core/Support/helpers.php"
+        ]
+    }
+}

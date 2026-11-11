@@ -1,0 +1,492 @@
+/**
+ * MuranoV2 - App Layout Styles
+ * Estructura de shell maestro (Sidebar + Header + Content)
+ * Sistema de diseño corporativo Murano Proyectos
+ */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: var(--font-sans);
+    background-color: var(--page-bg);
+    color: var(--text-primary);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+}
+
+/* APP SHELL */
+.app-shell {
+    display: flex;
+    min-height: 100vh;
+}
+
+/* SIDEBAR OSCURO PROFESIONAL (ESTÉTICA CORPORATIVA MURANO PROYECTOS) */
+.app-sidebar {
+    width: var(--sidebar-width);
+    background-color: #121518;
+    background-image:
+        linear-gradient(180deg,
+            rgba(18, 21, 24, 0.98) 0%,
+            rgba(18, 21, 24, 0.94) 40%,
+            rgba(18, 21, 24, 0.85) 75%,
+            rgba(18, 21, 24, 0.70) 100%),
+        url('../img/sidebar-bg-architecture.jpg');
+    background-position: center bottom;
+    background-size: cover;
+    background-repeat: no-repeat;
+    border-right: 1px solid var(--sidebar-border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    align-self: flex-start;
+    z-index: 40;
+    flex-shrink: 0;
+    user-select: none;
+    transition: width 0.2s ease;
+}
+
+.sidebar-header {
+    flex-shrink: 0;
+    padding: 24px 20px 18px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-brand-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    text-decoration: none;
+    width: 100%;
+}
+
+.sidebar-brand-logo-box {
+    display: flex;
+    align-items: center;
+    height: 34px;
+}
+
+.sidebar-brand-logo-img {
+    height: 30px;
+    width: auto;
+    max-width: 210px;
+    object-fit: contain;
+    display: block;
+}
+
+.sidebar-brand-badge-logo .badge-brand,
+.sidebar-brand-badge-logo .badge-murano {
+    background: var(--brand-primary, #d97706);
+    color: #ffffff;
+    padding: 3px 7px;
+    border-radius: 4px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+}
+
+.sidebar-brand-badge-logo .badge-proyectos {
+    color: var(--brand-accent, #f59e0b);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.sidebar-brand-sub {
+    font-size: 10px;
+    color: #94a3b8;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    padding-left: 2px;
+}
+
+.sidebar-brand-compact {
+    display: none;
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, var(--brand-accent), var(--brand-primary));
+    border-radius: var(--radius-md);
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 18px;
+    color: #ffffff;
+    text-decoration: none;
+    box-shadow: 0 3px 10px rgba(217, 119, 6, 0.3);
+    flex-shrink: 0;
+}
+
+.sidebar-nav-container {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px 14px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+}
+
+.sidebar-nav-container::-webkit-scrollbar {
+    width: 4px;
+}
+
+.sidebar-nav-container::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-nav-container::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+}
+
+.sidebar-nav-container::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.sidebar-section-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #94a3b8;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    padding: 18px 14px 8px;
+    margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, .5);
+}
+
+.sidebar-section-label:first-child {
+    padding-top: 4px;
+    margin-top: 0;
+    border-top: none;
+}
+
+.sidebar-nav-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+}
+
+.sidebar-nav-list>li {
+    position: relative;
+}
+
+/* Divisores de línea de 1px entre cada botón */
+.sidebar-nav-list>li:not(.sidebar-section-label) {
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-nav-list>li:not(.sidebar-section-label):last-child {
+    border-bottom: none;
+}
+
+.nav-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 14px;
+    border-radius: 4px;
+    color: #cbd5e1;
+    text-decoration: none;
+    font-size: 13.5px;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    border-left: 3px solid transparent;
+    position: relative;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.nav-link-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.nav-icon {
+    width: 17px;
+    height: 17px;
+    color: #94a3b8;
+    transition: color 0.15s ease, transform 0.15s ease;
+    flex-shrink: 0;
+}
+
+.nav-link:hover {
+    background-color: rgba(255, 255, 255, 0.07);
+    color: #ffffff;
+}
+
+.nav-link:hover .nav-icon {
+    color: #f1f5f9;
+}
+
+/* Módulo Activo con Identidad Dinámica de Marca */
+.nav-link.active {
+    background: linear-gradient(90deg, rgba(var(--brand-primary-rgb, 217, 119, 6), 0.22) 0%, rgba(var(--brand-primary-rgb, 217, 119, 6), 0.06) 100%);
+    color: var(--brand-accent, #f59e0b);
+    font-weight: 700;
+    border-left-color: var(--brand-accent, #f59e0b);
+    border-top-left-radius: 2px;
+    border-bottom-left-radius: 2px;
+}
+
+.nav-link.active .nav-icon {
+    color: var(--brand-accent, #f59e0b);
+}
+
+.nav-link.disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.nav-link.disabled:hover {
+    background: transparent;
+    color: #94a3b8;
+}
+
+/* Subnavegación modular */
+.sidebar-subnav {
+    list-style: none;
+    margin: 3px 0 6px 0;
+    padding-left: 34px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.nav-sublink {
+    display: block;
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 5px;
+    color: #94a3b8;
+    background: transparent;
+    text-decoration: none;
+    font-weight: 500;
+    transition: all 0.15s ease;
+}
+
+.nav-sublink:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.nav-sublink.active {
+    color: var(--brand-accent, #f59e0b);
+    background: rgba(var(--brand-primary-rgb, 217, 119, 6), 0.14);
+    font-weight: 700;
+}
+
+.sidebar-brand-logo-fallback {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--brand-primary, #d97706), var(--brand-accent, #f59e0b));
+    color: #ffffff;
+    font-weight: 800;
+    font-size: 18px;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(217, 119, 6, 0.3);
+}
+
+/* Badges discretos del sidebar (PRÓX., DEV, BETA) */
+.nav-badge,
+.badge-subtle {
+    font-size: 9.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: #94a3b8;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-footer {
+    padding: 14px 18px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    background: rgba(15, 20, 24, 0.7);
+    backdrop-filter: blur(8px);
+}
+
+/* APP MAIN & HEADER (SUPERFICIE CLARA / BLANCA) */
+.app-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background-color: var(--page-bg);
+}
+
+.app-header {
+    height: var(--header-height);
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 0 28px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    box-shadow: var(--shadow-sm);
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-left: auto;
+}
+
+.header-icon-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    position: relative;
+    transition: all 0.2s;
+}
+
+.header-icon-btn:hover {
+    background: var(--surface-secondary);
+    color: var(--text-primary);
+    border-color: var(--border-strong);
+}
+
+.header-notif-dot {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    width: 7px;
+    height: 7px;
+    background: var(--brand-accent);
+    border-radius: 50%;
+}
+
+.header-company-pill {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: var(--radius-pill);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.header-user-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 12px 4px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-secondary);
+    border: 1px solid var(--border);
+}
+
+.user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--brand-primary), var(--brand-accent));
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+}
+
+.user-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+/* APP CONTENT */
+.app-content {
+    flex: 1;
+    padding: 28px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+}
+
+/* RESPONSIVE BREAKPOINTS (Desktop, Notebook, Tablet, Mobile) */
+@media (max-width: 1024px) {
+    .app-content {
+        padding: 20px;
+    }
+}
+
+@media (max-width: 960px) {
+    :root {
+        --sidebar-width: 72px;
+    }
+
+    .app-sidebar {
+        width: var(--sidebar-width);
+    }
+
+    .sidebar-brand-wrapper,
+    .sidebar-section-label,
+    .nav-link span,
+    .nav-badge {
+        display: none !important;
+    }
+
+    .sidebar-brand-compact {
+        display: flex !important;
+    }
+
+    .sidebar-header {
+        justify-content: center;
+        padding: 16px 8px;
+    }
+
+    .nav-link {
+        justify-content: center;
+        padding: 12px 0;
+        border-left: none;
+        border-bottom: 2px solid transparent;
+    }
+
+    .nav-link.active {
+        border-bottom-color: var(--brand-accent);
+    }
+
+}
+
+@media (max-width: 640px) {
+    .app-header {
+        padding: 0 16px;
+    }
+
+    .header-company-pill {
+        display: none;
+    }
+
+
+    .app-content {
+        padding: 16px 12px;
+    }
+}

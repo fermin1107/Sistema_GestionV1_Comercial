@@ -1,0 +1,2 @@
+# Proteger la integridad criptográfica SHA-256 de las migraciones históricas
+database/migrations/*.php text eol=lf

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <rect x="10" y="10" width="80" height="80" rx="4" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="15" y="15" width="70" height="70" rx="2" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1.5"/>
+  <!-- Reflejo diagonal plateado -->
+  <line x1="20" y1="20" x2="50" y2="20" stroke="#ffffff" stroke-width="3" stroke-linecap="round" opacity="0.9"/>
+  <line x1="20" y1="28" x2="35" y2="28" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+  <!-- Bisel en esquinas -->
+  <line x1="10" y1="10" x2="15" y2="15" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="90" y1="10" x2="85" y2="15" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="10" y1="90" x2="15" y2="85" stroke="#64748b" stroke-width="1.5"/>
+  <line x1="90" y1="90" x2="85" y2="85" stroke="#64748b" stroke-width="1.5"/>
+  <text x="50" y="55" font-family="'JetBrains Mono',monospace" font-size="11" font-weight="700" fill="#475569" text-anchor="middle">ESPEJO</text>
+</svg>

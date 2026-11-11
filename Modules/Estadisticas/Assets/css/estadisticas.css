@@ -1,0 +1,26 @@
+/* ESTILOS DEL MÓDULO ESTADÍSTICAS (MURANOV2) */
+
+.estadisticas-container {
+    animation: fadeIn 0.2s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+.estadisticas-kpi-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.estadisticas-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 15px rgba(0, 0, 0, 0.06);
+    border-color: #cbd5e1;
+}
+
+@media (max-width: 900px) {
+    .estadisticas-charts-grid {
+        grid-template-columns: 1fr !important;
+    }
+}

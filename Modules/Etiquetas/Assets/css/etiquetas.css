@@ -1,0 +1,110 @@
+/* ==========================================================================
+   MÓDULO ETIQUETAS DE FABRICACIÓN - MURANOV2
+   Estilos de interfaz alineados con el Theme Corporativo de Murano.
+   ========================================================================== */
+
+.etiquetas-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    margin-bottom: 22px;
+    background: #ffffff;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #64748b;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.etiquetas-breadcrumb a {
+    color: #64748b;
+    text-decoration: none;
+    transition: color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.etiquetas-breadcrumb a:hover {
+    color: var(--text-primary);
+}
+
+.etiquetas-breadcrumb .separator {
+    color: #cbd5e1;
+    font-size: 11px;
+    user-select: none;
+}
+
+.etiquetas-breadcrumb .current {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.etiquetas-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+/* CARDS DE RESUMEN DE PRESUPUESTO */
+.presupuesto-summary-card {
+    background: #ffffff;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: var(--radius-lg, 14px);
+    padding: 20px 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+}
+
+.summary-prop-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted, #64748b);
+    margin-bottom: 4px;
+}
+
+.summary-prop-val {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary, #0f172a);
+}
+
+.summary-prop-val.mono {
+    font-family: var(--font-mono, monospace);
+    color: var(--brand-primary, #d97706);
+}
+
+/* CONFIGURACIÓN BARRA FLOTANTE */
+.etiquetas-config-card {
+    background: #ffffff;
+    border: 1px solid var(--border, #e2e8f0);
+    border-radius: var(--radius-lg, 14px);
+    padding: 18px 24px;
+    margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+}
+
+/* PREVIEW MINICELDA EN INTERFAZ */
+.mini-etiqueta-preview {
+    width: 140px;
+    height: 78px;
+    border: 1px dashed var(--brand-primary);
+    border-radius: 4px;
+    background: #ffffff;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+    user-select: none;
+}
