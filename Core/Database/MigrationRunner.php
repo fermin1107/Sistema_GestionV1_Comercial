@@ -276,8 +276,18 @@ class MigrationRunner
             $isExecuted = isset($executed[$name]);
             $fileExists = isset($files[$name]);
 
-            $diskChecksum = $fileExists ? (hash_file('sha256', $files[$name]) ?: null) : null;
             $dbChecksum = $isExecuted ? $executed[$name]['checksum'] : null;
+            $diskChecksum = null;
+            if ($fileExists) {
+                $content = (string)file_get_contents($files[$name]);
+                $diskChecksum = hash('sha256', $content);
+                if ($isExecuted && $diskChecksum !== $dbChecksum) {
+                    $normalizedChecksum = hash('sha256', str_replace("\r\n", "\n", $content));
+                    if ($normalizedChecksum === $dbChecksum) {
+                        $diskChecksum = $normalizedChecksum;
+                    }
+                }
+            }
 
             $status = $isExecuted ? 'Aplicada' : 'Pendiente';
             $integrity = 'OK';

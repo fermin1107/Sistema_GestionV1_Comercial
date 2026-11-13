@@ -160,6 +160,10 @@ class UsuarioService
         if (isset($datos['permisos']) && is_array($datos['permisos'])) {
             $permisosInput = array_values(array_filter(array_map('trim', $datos['permisos'])));
         }
+        // Seguridad: El permiso 'cotizador.precios' es estrictamente exclusivo del rol Admin
+        if (!$esAdmin) {
+            $permisosInput = array_values(array_diff($permisosInput, ['cotizador.precios']));
+        }
 
         $nuevoUsuario = Usuario::crear(
             nombre: $nombre,
@@ -260,7 +264,12 @@ class UsuarioService
 
         $usuarioExistente->roles = $rolesFiltrados;
         if (isset($datos['permisos']) && is_array($datos['permisos'])) {
-            $usuarioExistente->permisos = array_values(array_filter(array_map('trim', $datos['permisos'])));
+            $permisosList = array_values(array_filter(array_map('trim', $datos['permisos'])));
+            // Seguridad: El permiso 'cotizador.precios' es estrictamente exclusivo del rol Admin
+            if (!$esAdmin) {
+                $permisosList = array_values(array_diff($permisosList, ['cotizador.precios']));
+            }
+            $usuarioExistente->permisos = $permisosList;
         } else {
             $usuarioExistente->permisos = [];
         }

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+  <defs>
+    <pattern id="meshPattern" width="6" height="6" patternUnits="userSpaceOnUse">
+      <path d="M 0 3 L 6 3 M 3 0 L 3 6" fill="none" stroke="#64748b" stroke-width="0.7" opacity="0.6"/>
+    </pattern>
+  </defs>
+  <rect x="8" y="8" width="84" height="84" rx="2" fill="#f8fafc" stroke="#475569" stroke-width="3"/>
+  <rect x="15" y="15" width="70" height="70" fill="url(#meshPattern)" stroke="#94a3b8" stroke-width="1.5"/>
+  <!-- Travesaño central opcional -->
+  <line x1="15" y1="50" x2="85" y2="50" stroke="#475569" stroke-width="2"/>
+</svg>

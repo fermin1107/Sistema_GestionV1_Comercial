@@ -56,6 +56,9 @@ config/database_local.php
 # ==========================================
 
 Thumbs.db
+desktop.ini
+[Dd]esktop.ini
+/entregas/
 .DS_Store
 # Clientes
 /storage/clientes/*
@@ -94,6 +97,6 @@ storage/lista_precios/temp/*
 /public/uploads/*
 !/public/uploads/.htaccess
 
-# Plantilla local pendiente de revisión
+# Plantilla local pendiente de revisiï¿½n
 /config/database.local.php.example
 

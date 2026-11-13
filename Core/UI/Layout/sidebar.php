@@ -35,7 +35,7 @@ $icons = [
 $sections = [
     'Ventas' => [
         ['id' => 'ventas', 'label' => 'Ventas', 'icon' => 'shopping-cart', 'permission' => 'ventas.ver'],
-        ['id' => 'cotizador', 'label' => 'Cotizador', 'icon' => 'lightning'], 
+        ['id' => 'cotizador', 'label' => 'Cotizador', 'icon' => 'lightning', 'url' => '/cotizador', 'permission' => 'cotizador.ver'], 
     ],
     
         'Finanzas' => [

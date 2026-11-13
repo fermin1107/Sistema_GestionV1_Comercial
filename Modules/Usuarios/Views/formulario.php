@@ -116,6 +116,10 @@ $modulosMetadatos = [
         'titulo' => 'Configuración',
         'icono'  => '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>',
     ],
+    'cotizador' => [
+        'titulo' => 'Cotizador',
+        'icono'  => '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>',
+    ],
     'usuarios' => [
         'titulo' => 'Usuarios',
         'icono'  => '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>',
@@ -346,15 +350,24 @@ if (isset($datos['permisos']) && is_array($datos['permisos'])) {
 
                                 <div style="display: flex; flex-direction: column; gap: 8px;">
                                     <?php foreach ($modInfo['permisos'] as $permCod => $permLabel): ?>
-                                        <?php $permChecked = in_array($permCod, $permisosActuales, true); ?>
-                                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none;">
+                                        <?php 
+                                            $esAdminPerm = ($permCod === 'cotizador.precios');
+                                            $tieneAdminRol = in_array('admin', $rolesActuales, true);
+                                            $permChecked = in_array($permCod, $permisosActuales, true) && (!$esAdminPerm || $tieneAdminRol); 
+                                            $permDisabled = $esAdminPerm && !$tieneAdminRol;
+                                        ?>
+                                        <label style="display: flex; align-items: center; gap: 10px; cursor: <?= $permDisabled ? 'not-allowed' : 'pointer' ?>; user-select: none; <?= $permDisabled ? 'opacity: 0.6;' : '' ?>">
                                             <input type="checkbox" name="permisos[]" id="perm_<?= str_replace('.', '_', (string)$permCod) ?>" value="<?= htmlspecialchars($permCod, ENT_QUOTES) ?>"
                                                    class="permission-checkbox"
                                                    data-modulo="<?= htmlspecialchars($modKey, ENT_QUOTES) ?>"
                                                    <?= $permChecked ? 'checked' : '' ?>
-                                                   style="width: 16px; height: 16px; accent-color: #3b82f6; cursor: pointer;">
+                                                   <?= $permDisabled ? 'disabled' : '' ?>
+                                                   style="width: 16px; height: 16px; accent-color: #3b82f6; cursor: <?= $permDisabled ? 'not-allowed' : 'pointer' ?>;">
                                             <span style="font-size: 13px; color: var(--text-primary); font-weight: 600;">
                                                 <?= htmlspecialchars($permLabel, ENT_QUOTES) ?>
+                                                <?php if ($esAdminPerm): ?>
+                                                    <span style="font-size: 10px; color: #a855f7; font-weight: 700; margin-left: 4px; background: rgba(168,85,247,0.12); padding: 2px 6px; border-radius: 4px;">(Exclusivo Admin)</span>
+                                                <?php endif; ?>
                                             </span>
                                             <span style="font-size: 10px; color: var(--text-dim); font-family: var(--font-mono, monospace); margin-left: auto;">
                                                 <?= htmlspecialchars($permCod, ENT_QUOTES) ?>
@@ -470,7 +483,25 @@ if (isset($datos['permisos']) && is_array($datos['permisos'])) {
 
         // Marcar o desmarcar checkboxes de permisos efectivos
         document.querySelectorAll('.permission-checkbox').forEach(cb => {
-            cb.checked = unionSet.has(cb.value);
+            if (cb.value === 'cotizador.precios') {
+                if (!isAdmin) {
+                    cb.checked = false;
+                    cb.disabled = true;
+                    if (cb.parentElement) {
+                        cb.parentElement.style.opacity = '0.6';
+                        cb.parentElement.style.cursor = 'not-allowed';
+                    }
+                } else {
+                    cb.disabled = false;
+                    cb.checked = true;
+                    if (cb.parentElement) {
+                        cb.parentElement.style.opacity = '1';
+                        cb.parentElement.style.cursor = 'pointer';
+                    }
+                }
+            } else {
+                cb.checked = unionSet.has(cb.value);
+            }
         });
 
         updateCounter();
