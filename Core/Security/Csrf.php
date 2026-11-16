@@ -126,11 +126,11 @@ class Csrf
             return $headerToken;
         }
 
-        // Si es JSON en php://input
-        $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-        if (str_contains($contentType, 'application/json')) {
-            $raw = file_get_contents('php://input');
-            $data = json_decode((string)$raw, true);
+        // Si es JSON en php://input (insensible a mayúsculas o cabeceras alteradas por proxy)
+        $contentType = (string)($_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '');
+        $raw = (string)file_get_contents('php://input');
+        if ($raw !== '' && (stripos($contentType, 'application/json') !== false || str_starts_with(ltrim($raw), '{'))) {
+            $data = json_decode($raw, true);
             if (is_array($data)) {
                 if (!empty($data[self::FIELD_NAME]) && is_string($data[self::FIELD_NAME])) {
                     return $data[self::FIELD_NAME];

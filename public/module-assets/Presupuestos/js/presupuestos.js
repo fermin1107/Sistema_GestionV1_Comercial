@@ -671,8 +671,39 @@ async function requestJson(url, options = {}) {
         || document.querySelector('input[name="_csrf_token"]')?.value
         || '';
 
-    if (csrfToken && !options.headers['X-CSRF-TOKEN'] && !options.headers['X-CSRF-Token']) {
-        options.headers['X-CSRF-Token'] = csrfToken;
+    const hasCsrfHeader = Object.keys(options.headers).some(k => k.toLowerCase() === 'x-csrf-token');
+    if (csrfToken && !hasCsrfHeader) {
+        options.headers['X-CSRF-TOKEN'] = csrfToken;
+    }
+    const methodUpper = String(options.method || 'GET').toUpperCase();
+    if (csrfToken && methodUpper !== 'GET' && methodUpper !== 'HEAD') {
+        if (typeof FormData !== 'undefined' && options.body instanceof FormData) {
+            if (!options.body.has('_csrf_token')) {
+                options.body.append('_csrf_token', csrfToken);
+            }
+        } else if (typeof options.body === 'string') {
+            const ct = String(options.headers['Content-Type'] || options.headers['content-type'] || '');
+            if (ct.toLowerCase().includes('application/json') || options.body.trim().startsWith('{')) {
+                try {
+                    const parsedBody = JSON.parse(options.body);
+                    if (parsedBody && typeof parsedBody === 'object' && !Array.isArray(parsedBody)) {
+                        if (!parsedBody._csrf_token) parsedBody._csrf_token = csrfToken;
+                        if (!parsedBody.csrf_token) parsedBody.csrf_token = csrfToken;
+                        options.body = JSON.stringify(parsedBody);
+                    }
+                } catch (_) {
+                    // Mantener body original si no es JSON válido
+                }
+            }
+        } else if (options.body === undefined || options.body === null) {
+            if (!options.headers['Content-Type'] && !options.headers['content-type']) {
+                options.headers['Content-Type'] = 'application/json';
+            }
+            options.body = JSON.stringify({
+                _csrf_token: csrfToken,
+                csrf_token: csrfToken
+            });
+        }
     }
     if (!options.headers['X-Requested-With']) {
         options.headers['X-Requested-With'] = 'XMLHttpRequest';
@@ -987,13 +1018,105 @@ async function confirmarAlta() {
 
 
 // GESTIÓN OPERATIVA Y COBRANZA (CONFIRMADOS)
+function formatearImporteCobroEsAr(raw) {
+    let clean = String(raw || '').replace(/[^\d,]/g, '');
+    if (clean === '') return '';
+
+    const commaIdx = clean.indexOf(',');
+    let intPart = commaIdx !== -1 ? clean.slice(0, commaIdx) : clean;
+    let decPart = commaIdx !== -1 ? clean.slice(commaIdx + 1).replace(/,/g, '').slice(0, 2) : null;
+
+    intPart = intPart.replace(/^0+(?=\d)/, '');
+    if (intPart === '' && decPart !== null) {
+        intPart = '0';
+    }
+
+    const intFormatted = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return decPart !== null ? (intFormatted + ',' + decPart) : intFormatted;
+}
+
+function parsearImporteCobroEsAr(val) {
+    const raw = String(val || '').trim();
+    if (raw === '' || raw.includes('-')) return 0;
+
+    // Eliminar símbolo $, espacios y separadores de miles (.) y normalizar coma decimal a punto
+    const cleaned = raw.replace(/[\$\s\.]/g, '').replace(',', '.');
+    if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) {
+        return 0;
+    }
+
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? Math.round(num * 100) / 100 : 0;
+}
+
+(function initCobroImporteMask() {
+    const setup = () => {
+        const impInput = document.getElementById('cobro_importe');
+        if (!impInput || impInput.dataset.maskBound === '1') return;
+        impInput.dataset.maskBound = '1';
+
+        impInput.addEventListener('paste', function (e) {
+            const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+            // Si pegan un número con punto decimal tipo "1250.50" (sin coma y exactamente 1-2 decimales tras un único punto)
+            if (pasted && !pasted.includes(',') && /^\s*\$?\s*\d+\.\d{1,2}\s*$/.test(pasted)) {
+                e.preventDefault();
+                const normalized = pasted.replace(/[^\d.]/g, '').replace('.', ',');
+                impInput.value = formatearImporteCobroEsAr(normalized);
+            }
+        });
+
+        impInput.addEventListener('input', function () {
+            const prevVal = impInput.value;
+            const prevPos = impInput.selectionStart ?? prevVal.length;
+
+            // Contar dígitos y comas válidos antes del cursor actual
+            let tokensBeforeCursor = 0;
+            for (let i = 0; i < prevPos; i++) {
+                if (/[\d,]/.test(prevVal[i])) {
+                    tokensBeforeCursor++;
+                }
+            }
+
+            const formatted = formatearImporteCobroEsAr(prevVal);
+            if (formatted !== prevVal) {
+                impInput.value = formatted;
+            }
+
+            // Reposicionar cursor manteniendo la posición lógica relativa
+            let newPos = 0;
+            let seen = 0;
+            while (newPos < formatted.length && seen < tokensBeforeCursor) {
+                if (/[\d,]/.test(formatted[newPos])) {
+                    seen++;
+                }
+                newPos++;
+            }
+            if (typeof impInput.setSelectionRange === 'function') {
+                impInput.setSelectionRange(newPos, newPos);
+            }
+        });
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', setup);
+    } else {
+        setup();
+    }
+})();
+
 function prepararCobroSaldo(saldo) {
     const conceptoSelect = document.getElementById('cobro_concepto');
     const importeInput = document.getElementById('cobro_importe');
     const form = document.getElementById('form-nuevo-cobro');
 
     if (conceptoSelect) conceptoSelect.value = 'saldo';
-    if (importeInput) importeInput.value = Number(saldo).toFixed(2);
+    if (importeInput) {
+        const n = Math.round((Number(saldo) || 0) * 100) / 100;
+        const isInt = Math.abs(n - Math.round(n)) < 0.001;
+        importeInput.value = n > 0
+            ? n.toLocaleString('es-AR', { minimumFractionDigits: isInt ? 0 : 2, maximumFractionDigits: 2 })
+            : '';
+    }
 
     if (form) {
         form.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1012,9 +1135,9 @@ function prepararCobroSaldo(saldo) {
 async function registrarCobro(e) {
     e.preventDefault();
     const impInput = document.getElementById('cobro_importe');
-    const importe = parseFloat(impInput.value) || 0;
+    const importe = parsearImporteCobroEsAr(impInput ? impInput.value : '');
 
-    if (importe <= 0) {
+    if (!Number.isFinite(importe) || importe <= 0) {
         showToast('El importe debe ser mayor a cero.', true);
         return;
     }
@@ -1024,7 +1147,15 @@ async function registrarCobro(e) {
         return;
     }
 
+    const csrfToken = window.CSRF_TOKEN
+        || window.PresupuestoApp?.csrfToken
+        || document.querySelector('#form-nuevo-cobro input[name="_csrf_token"]')?.value
+        || document.querySelector('input[name="_csrf_token"]')?.value
+        || '';
+
     const payload = {
+        _csrf_token: csrfToken,
+        csrf_token: csrfToken,
         concepto: document.getElementById('cobro_concepto').value,
         importe: importe,
         fecha: document.getElementById('cobro_fecha').value,
@@ -1060,11 +1191,17 @@ async function eliminarCobro(idCobro) {
 
     if (!confirmado) return;
 
+    const csrfToken = window.CSRF_TOKEN
+        || window.PresupuestoApp?.csrfToken
+        || document.querySelector('#form-nuevo-cobro input[name="_csrf_token"]')?.value
+        || document.querySelector('input[name="_csrf_token"]')?.value
+        || '';
+
     try {
         const json = await requestJson(OPERATIVA_ELIMINAR_COBRO_URL, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id_cobro: idCobro })
+            body: JSON.stringify({ id_cobro: idCobro, _csrf_token: csrfToken, csrf_token: csrfToken })
         });
         showToast(json.message || 'Cobro eliminado exitosamente.');
         setTimeout(() => { window.location.reload(); }, 600);

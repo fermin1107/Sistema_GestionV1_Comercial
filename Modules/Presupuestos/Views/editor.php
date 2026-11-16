@@ -1316,6 +1316,7 @@ if ($resumenValidacion['incompleto'] > 0) {
                 <!-- FORMULARIO REGISTRAR COBRO (Fondo suave y claro para que respire y los inputs blancos resalten) -->
                 <?php if (\App\Core\Auth\Auth::can('caja.movimientos.crear') || \App\Core\Auth\Auth::can('presupuestos.confirmar') || \App\Core\Auth\Auth::isAdmin()): ?>
                 <form id="form-nuevo-cobro" onsubmit="registrarCobro(event)" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: var(--radius-md); padding: 18px 20px; margin-bottom: 24px;">
+                    <?= \App\Core\Security\Csrf::field() ?>
                     <div style="font-size: 13.5px; font-weight: 700; color: #0f172a; margin-bottom: 14px; display: flex; align-items: center; gap: 7px;">
                         <svg width="15" height="15" fill="none" stroke="#d97706" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
                         <span>Nuevo registro de cobro</span>
@@ -1333,7 +1334,10 @@ if ($resumenValidacion['incompleto'] > 0) {
                         </div>
                         <div>
                             <label style="display: block; font-size: 11.5px; font-weight: 600; color: #334155; margin-bottom: 5px;">Importe a cobrar ($ ARS) *</label>
-                            <input type="number" id="cobro_importe" step="0.01" min="0.01" max="<?= $saldoPendiente ?>" required placeholder="0.00" style="width: 100%; background: #ffffff; color: #047857; font-weight: 700; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-size: 13.5px; font-family: var(--font-mono);">
+                            <div style="display: flex; align-items: center; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
+                                <span style="padding: 8px 0 8px 12px; color: #047857; font-weight: 700; font-size: 13.5px; font-family: var(--font-mono); user-select: none;">$</span>
+                                <input type="text" id="cobro_importe" inputmode="decimal" autocomplete="off" required placeholder="0,00" data-max-saldo="<?= htmlspecialchars((string)$saldoPendiente, ENT_QUOTES) ?>" style="width: 100%; border: none; outline: none; background: transparent; color: #047857; font-weight: 700; padding: 8px 12px 8px 6px; font-size: 13.5px; font-family: var(--font-mono);">
+                            </div>
                         </div>
                         <div>
                             <label style="display: block; font-size: 11.5px; font-weight: 600; color: #334155; margin-bottom: 5px;">Fecha de cobro *</label>

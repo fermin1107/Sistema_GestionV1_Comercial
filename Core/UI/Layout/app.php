@@ -119,7 +119,10 @@ document.addEventListener('DOMContentLoaded', function() {
                     opts.headers.push(['X-CSRF-TOKEN', window.CSRF_TOKEN]);
                 }
             } else {
-                if (!opts.headers['X-CSRF-TOKEN'] && !opts.headers['x-csrf-token']) {
+                var hasCsrfKey = Object.keys(opts.headers).some(function(k) {
+                    return k.toLowerCase() === 'x-csrf-token';
+                });
+                if (!hasCsrfKey) {
                     opts.headers['X-CSRF-TOKEN'] = window.CSRF_TOKEN;
                 }
             }

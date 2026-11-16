@@ -42,6 +42,7 @@ class Module
             'label' => 'Cotizador',
             'url' => '/cotizador',
             'section' => 'Ventas',
+            'badge' => '',
             'icon' => 'lightning',
             'permission' => 'cotizador.ver',
         ];
