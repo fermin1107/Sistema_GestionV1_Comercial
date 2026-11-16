@@ -563,11 +563,13 @@ class CajaService
         string $usuario,
         int $empresaId,
         ?int $usuarioId = null,
-        ?string $resumenItems = null
+        ?string $resumenItems = null,
+        int $lineaOrigen = 1
     ): ?CajaMovimiento {
         if ($total <= 0.0) {
             return null;
         }
+        $lineaOrigen = max(1, $lineaOrigen);
 
         // 1. Validar que exista Caja Principal y sesión abierta
         $caja = $this->obtenerCaja(0, $empresaId);
@@ -580,8 +582,8 @@ class CajaService
             throw new RuntimeException('No hay una caja abierta. Debe abrir Caja antes de confirmar la venta.');
         }
 
-        // 2. Idempotencia: Verificar si ya existe movimiento para esta venta
-        $existente = $this->repository->getMovimientoPorOrigen('venta', $ventaId, 1, $empresaId);
+        // 2. Idempotencia: Verificar si ya existe movimiento para esta venta y línea
+        $existente = $this->repository->getMovimientoPorOrigen('venta', $ventaId, $lineaOrigen, $empresaId);
         if ($existente !== null) {
             return $existente;
         }
@@ -626,7 +628,7 @@ class CajaService
             categoriaId: $categoriaId,
             origenTipo: 'venta',
             origenId: $ventaId,
-            lineaOrigen: 1,
+            lineaOrigen: $lineaOrigen,
             usuarioId: $usuarioId,
             usuario: $usuario !== '' ? $usuario : 'sistema',
             observaciones: "Venta confirmada {$detalle}",
@@ -652,17 +654,20 @@ class CajaService
         string $usuario,
         int $empresaId,
         ?int $usuarioId = null,
-        string $motivo = ''
+        string $motivo = '',
+        int $lineaOrigen = 1
     ): ?CajaMovimiento {
+        $lineaOrigen = max(1, $lineaOrigen);
+
         // 1. Buscar movimiento de venta original
-        $movOriginal = $this->repository->getMovimientoPorOrigen('venta', $ventaId, 1, $empresaId);
+        $movOriginal = $this->repository->getMovimientoPorOrigen('venta', $ventaId, $lineaOrigen, $empresaId);
         if ($movOriginal === null) {
             // Venta histórica o sin impacto registrado previamente en caja
             return null;
         }
 
-        // 2. Idempotencia: Verificar si ya existe movimiento de anulación para esta venta
-        $existente = $this->repository->getMovimientoPorOrigen('venta_anulacion', $ventaId, 1, $empresaId);
+        // 2. Idempotencia: Verificar si ya existe movimiento de anulación para esta venta y línea
+        $existente = $this->repository->getMovimientoPorOrigen('venta_anulacion', $ventaId, $lineaOrigen, $empresaId);
         if ($existente !== null) {
             return $existente;
         }
@@ -723,10 +728,214 @@ class CajaService
             categoriaId: $catReversoId,
             origenTipo: 'venta_anulacion',
             origenId: $ventaId,
+            lineaOrigen: $lineaOrigen,
+            usuarioId: $usuarioId,
+            usuario: $usuario !== '' ? $usuario : 'sistema',
+            observaciones: $obs,
+            movimientoReversadoId: $movOriginal->id,
+            estado: CajaMovimiento::ESTADO_VALIDO,
+            createdAt: date('Y-m-d H:i:s')
+        );
+
+        $id = $this->repository->saveMovimiento($movCompensatorio);
+        $movCompensatorio->id = $id;
+        return $movCompensatorio;
+    }
+
+    /**
+     * Registra en Caja un cobro o seña asociada a un presupuesto confirmado.
+     * Exige sesión de Caja abierta e impide duplicados por origen_tipo + origen_id + linea_origen.
+     */
+    public function registrarIngresoPresupuestoCobro(
+        int $cobroId,
+        string $presupuestoNumero,
+        string $concepto,
+        float $importe,
+        string $medioPago,
+        string $usuario,
+        int $empresaId,
+        ?int $usuarioId = null,
+        ?string $clienteNombre = null,
+        ?string $referencia = null
+    ): ?CajaMovimiento {
+        $importeRedondeado = round($importe, 2);
+        if ($importeRedondeado <= 0.0 || $cobroId <= 0) {
+            return null;
+        }
+
+        // 1. Validar Caja Principal y sesión abierta
+        $caja = $this->obtenerCaja(0, $empresaId);
+        if ($caja === null) {
+            throw new RuntimeException('No hay una caja abierta. Debe abrir Caja antes de registrar cobros de presupuestos.');
+        }
+
+        $sesion = $this->obtenerSesionAbierta($caja->id, $empresaId);
+        if ($sesion === null) {
+            throw new RuntimeException('No hay una caja abierta. Debe abrir Caja antes de registrar cobros de presupuestos.');
+        }
+
+        // 2. Idempotencia por origen
+        $existente = $this->repository->getMovimientoPorOrigen('presupuesto_cobro', (string)$cobroId, 1, $empresaId);
+        if ($existente !== null) {
+            return $existente;
+        }
+
+        // 3. Categoría 'Cobro cliente' o 'Venta' de tipo INGRESO
+        $categoriaId = null;
+        $categorias = $this->repository->getCategorias($empresaId, CajaMovimiento::TIPO_INGRESO);
+        foreach ($categorias as $cat) {
+            $nom = mb_strtolower($cat->nombre);
+            if (str_contains($nom, 'cobro') || str_contains($nom, 'anticipo') || str_contains($nom, 'seña')) {
+                $categoriaId = $cat->id;
+                break;
+            }
+        }
+        if ($categoriaId === null) {
+            foreach ($categorias as $cat) {
+                if (mb_strtolower($cat->nombre) === 'venta') {
+                    $categoriaId = $cat->id;
+                    break;
+                }
+            }
+        }
+        if ($categoriaId === null && !empty($categorias)) {
+            $categoriaId = $categorias[0]->id;
+        }
+
+        // 4. Normalizar medio de pago respetando efectivo físico vs medios digitales/tarjetas
+        $medioRaw = strtolower(trim($medioPago));
+        if ($medioRaw === 'tarjeta') {
+            $medioRaw = 'debito';
+        }
+        if (!array_key_exists($medioRaw, CajaMovimiento::MEDIOS_PAGO)) {
+            $medioRaw = 'otro';
+        }
+
+        $etiquetaConcepto = ucfirst(trim($concepto) !== '' ? trim($concepto) : 'Cobro');
+        $detalle = "{$etiquetaConcepto} Presupuesto #{$presupuestoNumero}";
+        if (!empty($clienteNombre)) {
+            $detalle .= "\n" . trim($clienteNombre);
+        }
+        if (mb_strlen($detalle) > 255) {
+            $detalle = mb_substr($detalle, 0, 252) . '...';
+        }
+
+        $obs = "Cobro Presupuesto #{$presupuestoNumero} ({$etiquetaConcepto})";
+        if (!empty($referencia)) {
+            $obs .= ' · Ref: ' . trim($referencia);
+        }
+
+        $movimiento = new CajaMovimiento(
+            id: 0,
+            empresaId: $empresaId,
+            sesionId: $sesion->id,
+            fechaHora: date('Y-m-d H:i:s'),
+            tipo: CajaMovimiento::TIPO_INGRESO,
+            importe: $importeRedondeado,
+            detalle: $detalle,
+            medioPago: $medioRaw,
+            categoriaId: $categoriaId,
+            origenTipo: 'presupuesto_cobro',
+            origenId: (string)$cobroId,
             lineaOrigen: 1,
             usuarioId: $usuarioId,
             usuario: $usuario !== '' ? $usuario : 'sistema',
             observaciones: $obs,
+            movimientoReversadoId: null,
+            estado: CajaMovimiento::ESTADO_VALIDO,
+            createdAt: date('Y-m-d H:i:s')
+        );
+
+        $id = $this->repository->saveMovimiento($movimiento);
+        $movimiento->id = $id;
+        return $movimiento;
+    }
+
+    /**
+     * Genera el EGRESO compensatorio en Caja al reversar un cobro de presupuesto previamente ingresado.
+     * Si el cobro es histórico sin impacto en Caja, retorna null sin generar devolución ficticia.
+     */
+    public function registrarEgresoReversoPresupuestoCobro(
+        int $cobroId,
+        string $presupuestoNumero,
+        float $importe,
+        string $usuario,
+        int $empresaId,
+        ?int $usuarioId = null,
+        string $motivo = ''
+    ): ?CajaMovimiento {
+        if ($cobroId <= 0) {
+            return null;
+        }
+
+        // 1. Buscar movimiento original en Caja
+        $movOriginal = $this->repository->getMovimientoPorOrigen('presupuesto_cobro', (string)$cobroId, 1, $empresaId);
+        if ($movOriginal === null) {
+            return null;
+        }
+
+        // 2. Idempotencia: no generar doble devolución
+        $existente = $this->repository->getMovimientoPorOrigen('presupuesto_cobro_reverso', (string)$cobroId, 1, $empresaId);
+        if ($existente !== null) {
+            return $existente;
+        }
+
+        // 3. Sesión destino abierta obligatoria para asentar egreso físico/digital
+        $targetSesionId = null;
+        $sesionOrig = $this->repository->getSesionById($movOriginal->sesionId, $empresaId);
+        if ($sesionOrig !== null && $sesionOrig->estaAbierta()) {
+            $targetSesionId = $sesionOrig->id;
+        } else {
+            $caja = $this->obtenerCaja(0, $empresaId);
+            $sesionActual = $caja ? $this->obtenerSesionAbierta($caja->id, $empresaId) : null;
+            if ($sesionActual === null) {
+                throw new RuntimeException('No hay una caja abierta para asentar el reverso del cobro del presupuesto.');
+            }
+            $targetSesionId = $sesionActual->id;
+        }
+
+        // 4. Marcar original como reversado
+        if (!$movOriginal->esReversado()) {
+            $this->repository->updateMovimientoEstado($movOriginal->id, CajaMovimiento::ESTADO_REVERSADO, $empresaId);
+        }
+
+        // 5. Categoría de Egreso por Reverso / Devolución
+        $catReversoId = null;
+        $categorias = $this->repository->getCategorias($empresaId, CajaMovimiento::TIPO_EGRESO);
+        foreach ($categorias as $cat) {
+            $nom = mb_strtolower($cat->nombre);
+            if (str_contains($nom, 'reverso') || str_contains($nom, 'anulaci') || str_contains($nom, 'devoluci')) {
+                $catReversoId = $cat->id;
+                break;
+            }
+        }
+
+        $cleanMotivo = trim($motivo);
+        $detalle = "Reverso cobro Presupuesto #{$presupuestoNumero}";
+        if ($cleanMotivo !== '') {
+            $detalle .= "\n" . $cleanMotivo;
+        }
+        if (mb_strlen($detalle) > 255) {
+            $detalle = mb_substr($detalle, 0, 252) . '...';
+        }
+
+        $montoDevolucion = round(min($importe, $movOriginal->importe), 2);
+        $movCompensatorio = new CajaMovimiento(
+            id: 0,
+            empresaId: $empresaId,
+            sesionId: $targetSesionId,
+            fechaHora: date('Y-m-d H:i:s'),
+            tipo: CajaMovimiento::TIPO_EGRESO,
+            importe: $montoDevolucion,
+            detalle: $detalle,
+            medioPago: $movOriginal->medioPago,
+            categoriaId: $catReversoId,
+            origenTipo: 'presupuesto_cobro_reverso',
+            origenId: (string)$cobroId,
+            lineaOrigen: 1,
+            usuarioId: $usuarioId,
+            usuario: $usuario !== '' ? $usuario : 'sistema',
+            observaciones: "Reverso cobro #{$cobroId} Presupuesto #{$presupuestoNumero}" . ($cleanMotivo !== '' ? ". Motivo: {$cleanMotivo}" : ''),
             movimientoReversadoId: $movOriginal->id,
             estado: CajaMovimiento::ESTADO_VALIDO,
             createdAt: date('Y-m-d H:i:s')

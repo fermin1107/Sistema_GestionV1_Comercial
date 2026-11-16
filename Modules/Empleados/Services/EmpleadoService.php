@@ -229,6 +229,10 @@ class EmpleadoService
             throw new InvalidArgumentException("Empleado con ID {$id} no encontrado.");
         }
 
+        if ($this->repo->contarMovimientosPorEmpleado($id) > 0) {
+            throw new RuntimeException('No se puede eliminar físicamente un empleado que registra adelantos o tardanzas. Utilizá la opción "Desactivar" para conservar su historial y los vínculos con Caja.');
+        }
+
         return $this->repo->eliminar($id);
     }
 

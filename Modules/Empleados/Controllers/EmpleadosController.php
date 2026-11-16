@@ -345,7 +345,7 @@ class EmpleadosController
         $pageTitle = $title;
         $activeNav = 'empleados';
         $extraCss = ['/module-assets/Empleados/css/empleados.css?v=1'];
-        $extraJs = ['/module-assets/Empleados/js/empleados.js?v=1'];
+        $extraJs = ['/module-assets/Empleados/js/empleados.js?v=2'];
 
         extract($viewData);
 

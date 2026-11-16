@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Ventas\Repositories;
 
 use App\Modules\Ventas\Domain\Venta;
+use App\Modules\Ventas\Domain\VentaCobro;
 
 interface VentaRepositoryInterface
 {
@@ -50,4 +51,21 @@ interface VentaRepositoryInterface
      * @return array<string, mixed>
      */
     public function getMetricsToday(): array;
+
+    public function findByIdempotencyKey(string $idempotencyKey, ?int $empresaId = null): ?Venta;
+
+    public function saveCobro(VentaCobro $cobro): VentaCobro;
+
+    /**
+     * @return array<int, VentaCobro>
+     */
+    public function getCobrosByVentaId(int $ventaId): array;
+
+    public function findCobroByIdempotencyKey(int $ventaId, string $key): ?VentaCobro;
+
+    public function findCobroByPresupuestoCobroId(int $presupuestoCobroId): ?VentaCobro;
+
+    public function anularCobro(int $cobroId, string $usuario, string $motivo, ?int $reversoId = null): bool;
+
+    public function getNextLineaCobro(int $ventaId): int;
 }

@@ -340,7 +340,7 @@ class Tipologia implements JsonSerializable
      */
     public function recalcularPreciosDesdeComponentes(): void
     {
-        if ($this->categoriaItem !== 'abertura') {
+        if ($this->categoriaItem !== 'abertura' || empty($this->getComponentesBase())) {
             $puBase = $this->precioUnitarioBase ?? $this->precioUnitario ?? 0.0;
             $puAccs = 0.0;
             foreach ($this->componentes as $comp) {
@@ -523,6 +523,14 @@ class Tipologia implements JsonSerializable
             return ['estado' => 'correcto', 'texto' => 'Correcto', 'clase' => 'badge-status-correcto'];
         }
 
+        // 2b. Mamparas: requieren cantidad y modelo o descripción (pueden no tener medidas fijas)
+        if ($cat === 'mampara') {
+            if (!$tieneTipo && !$tieneDesc) {
+                return ['estado' => 'incompleto', 'texto' => 'Incompleto', 'clase' => 'badge-status-incompleto'];
+            }
+            return ['estado' => 'correcto', 'texto' => 'Correcto', 'clase' => 'badge-status-correcto'];
+        }
+
         // 3. Vidrios: requieren tipo/vidrio, cantidad y medidas
         if ($cat === 'vidrio') {
             $tipoVidrio = $this->tipoItem ?? ($this->vidrio ?? ($this->descripcionOriginal ?? ''));
@@ -542,10 +550,10 @@ class Tipologia implements JsonSerializable
 
         // 5. Mosquiteros: requieren tipo, cantidad y medidas
         if ($cat === 'mosquitero') {
-            if (!$tieneMedidas || !$tieneTipo) {
+            if (!$tieneMedidas || (!$tieneTipo && !$tieneDesc)) {
                 return ['estado' => 'incompleto', 'texto' => 'Incompleto', 'clase' => 'badge-status-incompleto'];
             }
-            if (empty($this->color)) {
+            if (empty($this->color) && $origen !== 'cotizador') {
                 return ['estado' => 'revisar', 'texto' => 'Revisar', 'clase' => 'badge-status-revisar'];
             }
             return ['estado' => 'correcto', 'texto' => 'Correcto', 'clase' => 'badge-status-correcto'];
@@ -617,6 +625,13 @@ class Tipologia implements JsonSerializable
                 'texto' => 'Correcto',
                 'clase' => 'badge-status-correcto',
             ];
+        }
+
+        if ($origen === 'cotizador') {
+            if (!$tieneMedidas || !$tieneTipo || empty($this->linea) || empty($this->vidrio)) {
+                return ['estado' => 'revisar', 'texto' => 'Revisar', 'clase' => 'badge-status-revisar'];
+            }
+            return ['estado' => 'correcto', 'texto' => 'Correcto', 'clase' => 'badge-status-correcto'];
         }
 
         if (empty($this->linea) || empty($this->color) || empty($this->vidrio)) {

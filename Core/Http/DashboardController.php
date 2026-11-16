@@ -19,14 +19,15 @@ class DashboardController
         $company = company();
 
         $repo = new MySqlPresupuestoRepository();
-        $p95288 = $repo->getById('95288');
+        $presupuestosRecientes = $repo->search(null, 'todos');
+        $ultimoPresupuesto = $presupuestosRecientes[0] ?? null;
 
-        $presupuestoNumero = $p95288 ? $p95288->numero : '95288';
-        $presupuestoEstado = $p95288 ? $p95288->estado : 'borrador';
-        $presupuestoCliente = $p95288 ? ($p95288->cliente['nombre'] ?? 'Sin especificar') : 'UCES';
-        $presupuestoObra = $p95288 ? ($p95288->obra['nombre'] ?? 'Sin especificar') : 'PARAGUAY 1338';
-        $presupuestoTotal = $p95288 ? ($p95288->totales['total_calculado'] ?? null) : null;
-        $presupuestoCantItems = $p95288 ? count($p95288->tipologias) : 7;
+        $presupuestoNumero = $ultimoPresupuesto ? $ultimoPresupuesto->numero : null;
+        $presupuestoEstado = $ultimoPresupuesto ? $ultimoPresupuesto->estado : null;
+        $presupuestoCliente = $ultimoPresupuesto ? ($ultimoPresupuesto->cliente['nombre'] ?? 'Sin especificar') : null;
+        $presupuestoObra = $ultimoPresupuesto ? ($ultimoPresupuesto->obra['nombre'] ?? 'Sin especificar') : null;
+        $presupuestoTotal = $ultimoPresupuesto ? ($ultimoPresupuesto->totales['total_calculado'] ?? null) : null;
+        $presupuestoCantItems = $ultimoPresupuesto ? count($ultimoPresupuesto->tipologias) : 0;
 
         $kpis = null;
         $desglose = null;

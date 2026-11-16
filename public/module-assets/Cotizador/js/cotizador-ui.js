@@ -580,7 +580,8 @@
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-Requested-With': 'XMLHttpRequest'
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-Token': data.csrfToken || ''
                     },
                     body: JSON.stringify(itemInput)
                 })
@@ -1285,7 +1286,8 @@
             fetch((data.baseUrl || '') + '/cotizador/' + cotId + '/marcar-enviada', {
                 method: 'POST',
                 headers: {
-                    'X-Requested-With': 'XMLHttpRequest'
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRF-Token': data.csrfToken || ''
                 }
             }).catch(() => {});
         }

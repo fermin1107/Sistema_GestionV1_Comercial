@@ -7,6 +7,7 @@ namespace App\Modules\Ventas\Repositories;
 use App\Core\Database\Connection;
 use App\Modules\Ventas\Domain\ItemVenta;
 use App\Modules\Ventas\Domain\Venta;
+use App\Modules\Ventas\Domain\VentaCobro;
 use PDO;
 
 /**
@@ -18,10 +19,38 @@ use PDO;
 class MySqlVentaRepository implements VentaRepositoryInterface
 {
     private PDO $pdo;
+    private ?bool $hasFinCols = null;
+    private ?bool $hasCobrosTable = null;
 
     public function __construct(?PDO $pdo = null)
     {
         $this->pdo = $pdo ?? Connection::getPdo();
+    }
+
+    private function supportsFinCols(): bool
+    {
+        if ($this->hasFinCols !== null) {
+            return $this->hasFinCols;
+        }
+        try {
+            $this->hasFinCols = (bool)$this->pdo->query("SHOW COLUMNS FROM `ventas` LIKE 'monto_cobrado'")->fetch();
+        } catch (\Throwable) {
+            $this->hasFinCols = false;
+        }
+        return $this->hasFinCols;
+    }
+
+    private function supportsCobrosTable(): bool
+    {
+        if ($this->hasCobrosTable !== null) {
+            return $this->hasCobrosTable;
+        }
+        try {
+            $this->hasCobrosTable = (bool)$this->pdo->query("SHOW TABLES LIKE 'venta_cobros'")->fetch();
+        } catch (\Throwable) {
+            $this->hasCobrosTable = false;
+        }
+        return $this->hasCobrosTable;
     }
 
     /**
@@ -49,6 +78,9 @@ class MySqlVentaRepository implements VentaRepositoryInterface
         if (ctype_digit($cleanId)) {
             $stmt = $this->pdo->prepare('SELECT * FROM `ventas` WHERE `id` = :id OR `legacy_id` = :leg LIMIT 1');
             $stmt->execute(['id' => (int)$cleanId, 'leg' => $cleanId]);
+        } elseif ($this->supportsFinCols()) {
+            $stmt = $this->pdo->prepare('SELECT * FROM `ventas` WHERE `legacy_id` = :leg OR `idempotency_key` = :idem LIMIT 1');
+            $stmt->execute(['leg' => $cleanId, 'idem' => $cleanId]);
         } else {
             $stmt = $this->pdo->prepare('SELECT * FROM `ventas` WHERE `legacy_id` = :leg LIMIT 1');
             $stmt->execute(['leg' => $cleanId]);
@@ -60,6 +92,32 @@ class MySqlVentaRepository implements VentaRepositoryInterface
         }
 
         return $this->hydrateVentaConItems($row);
+    }
+
+    public function findByIdempotencyKey(string $idempotencyKey, ?int $empresaId = null): ?Venta
+    {
+        $cleanKey = trim($idempotencyKey);
+        if ($cleanKey === '') {
+            return null;
+        }
+
+        if ($this->supportsFinCols()) {
+            $sql = 'SELECT * FROM `ventas` WHERE (`idempotency_key` = :k1 OR `legacy_id` = :k2)';
+            $params = ['k1' => $cleanKey, 'k2' => $cleanKey];
+            if ($empresaId !== null && $empresaId > 0) {
+                $sql .= ' AND `empresa_id` = :emp';
+                $params['emp'] = $empresaId;
+            }
+            $sql .= ' LIMIT 1';
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+        } else {
+            $stmt = $this->pdo->prepare('SELECT * FROM `ventas` WHERE `legacy_id` = :k LIMIT 1');
+            $stmt->execute(['k' => $cleanKey]);
+        }
+
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ? $this->hydrateVentaConItems($row) : null;
     }
 
     public function getByNumeroTicket(int $numero): ?Venta
@@ -97,7 +155,37 @@ class MySqlVentaRepository implements VentaRepositoryInterface
         }
 
         if ($numericId !== null) {
-            // Actualización (típicamente anulación o cambios de estado)
+            if ($this->supportsFinCols()) {
+                $stmtUp = $this->pdo->prepare(
+                    'UPDATE `ventas` SET
+                        `estado`           = :estado,
+                        `estado_pago`      = :estado_pago,
+                        `forma_pago`       = :forma_pago,
+                        `monto_cobrado`    = :monto_cobrado,
+                        `saldo_pendiente`  = :saldo_pendiente,
+                        `observaciones`    = :observaciones,
+                        `anulada_el`       = :anulada_el,
+                        `anulada_por`      = :anulada_por,
+                        `motivo_anulacion` = :motivo_anulacion,
+                        `updated_at`       = NOW()
+                     WHERE `id` = :id'
+                );
+
+                return $stmtUp->execute([
+                    'id'               => $numericId,
+                    'estado'           => $venta->estado,
+                    'estado_pago'      => $venta->estadoPago,
+                    'forma_pago'       => $venta->formaPago,
+                    'monto_cobrado'    => round($venta->montoCobrado, 2),
+                    'saldo_pendiente'  => round($venta->saldoPendiente, 2),
+                    'observaciones'    => $venta->observaciones,
+                    'anulada_el'       => $venta->anuladaEl,
+                    'anulada_por'      => $venta->anuladaPor,
+                    'motivo_anulacion' => $venta->motivoAnulacion,
+                ]);
+            }
+
+            // Compatibilidad previa a migración 041
             $stmtUp = $this->pdo->prepare(
                 'UPDATE `ventas` SET
                     `estado`           = :estado,
@@ -133,72 +221,6 @@ class MySqlVentaRepository implements VentaRepositoryInterface
             'condicion_iva' => $venta->clienteCondicionIva,
         ], JSON_UNESCAPED_UNICODE);
 
-        $stmtIns = $this->pdo->prepare(
-            'INSERT INTO `ventas` (
-                `legacy_source`,
-                `legacy_id`,
-                `numero_ticket`,
-                `fecha`,
-                `empresa_id`,
-                `cliente_id`,
-                `cliente_nombre`,
-                `cliente_cuit`,
-                `cliente_condicion_iva`,
-                `usuario_id`,
-                `usuario`,
-                `subtotal`,
-                `descuento_tipo`,
-                `descuento_valor`,
-                `descuento_monto`,
-                `subtotal_neto`,
-                `iva_porcentaje`,
-                `iva_monto`,
-                `total`,
-                `forma_pago`,
-                `estado_pago`,
-                `estado`,
-                `observaciones`,
-                `anulada_el`,
-                `anulada_por`,
-                `motivo_anulacion`,
-                `cliente_snapshot_json`,
-                `empresa_snapshot_json`,
-                `created_at`,
-                `updated_at`
-            ) VALUES (
-                :legacy_source,
-                :legacy_id,
-                :numero_ticket,
-                :fecha,
-                :empresa_id,
-                :cliente_id,
-                :cliente_nombre,
-                :cliente_cuit,
-                :cliente_condicion_iva,
-                :usuario_id,
-                :usuario,
-                :subtotal,
-                :descuento_tipo,
-                :descuento_valor,
-                :descuento_monto,
-                :subtotal_neto,
-                :iva_porcentaje,
-                :iva_monto,
-                :total,
-                :forma_pago,
-                :estado_pago,
-                :estado,
-                :observaciones,
-                NULL,
-                NULL,
-                NULL,
-                :cliente_snapshot,
-                NULL,
-                NOW(),
-                NOW()
-            )'
-        );
-
         $fechaSql = !empty($venta->fecha) ? date('Y-m-d H:i:s', strtotime($venta->fecha)) : date('Y-m-d H:i:s');
 
         $legacySource = !empty($venta->legacySource) ? $venta->legacySource : null;
@@ -210,32 +232,214 @@ class MySqlVentaRepository implements VentaRepositoryInterface
 
         $empresaId = $venta->empresaId > 0 ? $venta->empresaId : (function_exists('company') ? (int)company('id', 1) : 1);
 
-        $ok = $stmtIns->execute([
-            'legacy_source'         => $legacySource,
-            'legacy_id'             => $legacyId,
-            'numero_ticket'         => $venta->numeroTicket,
-            'fecha'                 => $fechaSql,
-            'empresa_id'            => $empresaId,
-            'cliente_id'            => $clienteId,
-            'cliente_nombre'        => $venta->clienteNombre,
-            'cliente_cuit'          => $venta->clienteCuit,
-            'cliente_condicion_iva' => $venta->clienteCondicionIva,
-            'usuario_id'            => $usuarioId,
-            'usuario'               => $venta->usuario,
-            'subtotal'              => $venta->subtotal,
-            'descuento_tipo'        => $venta->descuentoTipo,
-            'descuento_valor'       => $venta->descuentoValor,
-            'descuento_monto'       => $venta->descuentoMonto,
-            'subtotal_neto'         => $venta->subtotalNeto,
-            'iva_porcentaje'        => $venta->ivaPorcentaje,
-            'iva_monto'             => $venta->ivaMonto,
-            'total'                 => $venta->total,
-            'forma_pago'            => $venta->formaPago,
-            'estado_pago'           => $venta->estadoPago,
-            'estado'                => $venta->estado,
-            'observaciones'         => $venta->observaciones,
-            'cliente_snapshot'      => $clienteSnapshot,
-        ]);
+        if ($this->supportsFinCols()) {
+            $stmtIns = $this->pdo->prepare(
+                'INSERT INTO `ventas` (
+                    `legacy_source`,
+                    `legacy_id`,
+                    `numero_ticket`,
+                    `fecha`,
+                    `empresa_id`,
+                    `cliente_id`,
+                    `cliente_nombre`,
+                    `cliente_cuit`,
+                    `cliente_condicion_iva`,
+                    `usuario_id`,
+                    `usuario`,
+                    `subtotal`,
+                    `descuento_tipo`,
+                    `descuento_valor`,
+                    `descuento_monto`,
+                    `subtotal_neto`,
+                    `iva_porcentaje`,
+                    `iva_monto`,
+                    `total`,
+                    `monto_cobrado`,
+                    `saldo_pendiente`,
+                    `forma_pago`,
+                    `estado_pago`,
+                    `estado`,
+                    `origen_tipo`,
+                    `origen_id`,
+                    `cotizacion_id`,
+                    `presupuesto_id`,
+                    `idempotency_key`,
+                    `observaciones`,
+                    `anulada_el`,
+                    `anulada_por`,
+                    `motivo_anulacion`,
+                    `cliente_snapshot_json`,
+                    `empresa_snapshot_json`,
+                    `created_at`,
+                    `updated_at`
+                ) VALUES (
+                    :legacy_source,
+                    :legacy_id,
+                    :numero_ticket,
+                    :fecha,
+                    :empresa_id,
+                    :cliente_id,
+                    :cliente_nombre,
+                    :cliente_cuit,
+                    :cliente_condicion_iva,
+                    :usuario_id,
+                    :usuario,
+                    :subtotal,
+                    :descuento_tipo,
+                    :descuento_valor,
+                    :descuento_monto,
+                    :subtotal_neto,
+                    :iva_porcentaje,
+                    :iva_monto,
+                    :total,
+                    :monto_cobrado,
+                    :saldo_pendiente,
+                    :forma_pago,
+                    :estado_pago,
+                    :estado,
+                    :origen_tipo,
+                    :origen_id,
+                    :cotizacion_id,
+                    :presupuesto_id,
+                    :idempotency_key,
+                    :observaciones,
+                    NULL,
+                    NULL,
+                    NULL,
+                    :cliente_snapshot,
+                    NULL,
+                    NOW(),
+                    NOW()
+                )'
+            );
+
+            $ok = $stmtIns->execute([
+                'legacy_source'         => $legacySource,
+                'legacy_id'             => $legacyId,
+                'numero_ticket'         => $venta->numeroTicket,
+                'fecha'                 => $fechaSql,
+                'empresa_id'            => $empresaId,
+                'cliente_id'            => $clienteId,
+                'cliente_nombre'        => $venta->clienteNombre,
+                'cliente_cuit'          => $venta->clienteCuit,
+                'cliente_condicion_iva' => $venta->clienteCondicionIva,
+                'usuario_id'            => $usuarioId,
+                'usuario'               => $venta->usuario,
+                'subtotal'              => $venta->subtotal,
+                'descuento_tipo'        => $venta->descuentoTipo,
+                'descuento_valor'       => $venta->descuentoValor,
+                'descuento_monto'       => $venta->descuentoMonto,
+                'subtotal_neto'         => $venta->subtotalNeto,
+                'iva_porcentaje'        => $venta->ivaPorcentaje,
+                'iva_monto'             => $venta->ivaMonto,
+                'total'                 => $venta->total,
+                'monto_cobrado'         => round($venta->montoCobrado, 2),
+                'saldo_pendiente'       => round($venta->saldoPendiente, 2),
+                'forma_pago'            => $venta->formaPago,
+                'estado_pago'           => $venta->estadoPago,
+                'estado'                => $venta->estado,
+                'origen_tipo'           => $venta->origenTipo,
+                'origen_id'             => $venta->origenId,
+                'cotizacion_id'         => $venta->cotizacionId,
+                'presupuesto_id'        => $venta->presupuestoId,
+                'idempotency_key'       => $venta->idempotencyKey,
+                'observaciones'         => $venta->observaciones,
+                'cliente_snapshot'      => $clienteSnapshot,
+            ]);
+        } else {
+            $stmtIns = $this->pdo->prepare(
+                'INSERT INTO `ventas` (
+                    `legacy_source`,
+                    `legacy_id`,
+                    `numero_ticket`,
+                    `fecha`,
+                    `empresa_id`,
+                    `cliente_id`,
+                    `cliente_nombre`,
+                    `cliente_cuit`,
+                    `cliente_condicion_iva`,
+                    `usuario_id`,
+                    `usuario`,
+                    `subtotal`,
+                    `descuento_tipo`,
+                    `descuento_valor`,
+                    `descuento_monto`,
+                    `subtotal_neto`,
+                    `iva_porcentaje`,
+                    `iva_monto`,
+                    `total`,
+                    `forma_pago`,
+                    `estado_pago`,
+                    `estado`,
+                    `observaciones`,
+                    `anulada_el`,
+                    `anulada_por`,
+                    `motivo_anulacion`,
+                    `cliente_snapshot_json`,
+                    `empresa_snapshot_json`,
+                    `created_at`,
+                    `updated_at`
+                ) VALUES (
+                    :legacy_source,
+                    :legacy_id,
+                    :numero_ticket,
+                    :fecha,
+                    :empresa_id,
+                    :cliente_id,
+                    :cliente_nombre,
+                    :cliente_cuit,
+                    :cliente_condicion_iva,
+                    :usuario_id,
+                    :usuario,
+                    :subtotal,
+                    :descuento_tipo,
+                    :descuento_valor,
+                    :descuento_monto,
+                    :subtotal_neto,
+                    :iva_porcentaje,
+                    :iva_monto,
+                    :total,
+                    :forma_pago,
+                    :estado_pago,
+                    :estado,
+                    :observaciones,
+                    NULL,
+                    NULL,
+                    NULL,
+                    :cliente_snapshot,
+                    NULL,
+                    NOW(),
+                    NOW()
+                )'
+            );
+
+            $ok = $stmtIns->execute([
+                'legacy_source'         => $legacySource,
+                'legacy_id'             => $legacyId,
+                'numero_ticket'         => $venta->numeroTicket,
+                'fecha'                 => $fechaSql,
+                'empresa_id'            => $empresaId,
+                'cliente_id'            => $clienteId,
+                'cliente_nombre'        => $venta->clienteNombre,
+                'cliente_cuit'          => $venta->clienteCuit,
+                'cliente_condicion_iva' => $venta->clienteCondicionIva,
+                'usuario_id'            => $usuarioId,
+                'usuario'               => $venta->usuario,
+                'subtotal'              => $venta->subtotal,
+                'descuento_tipo'        => $venta->descuentoTipo,
+                'descuento_valor'       => $venta->descuentoValor,
+                'descuento_monto'       => $venta->descuentoMonto,
+                'subtotal_neto'         => $venta->subtotalNeto,
+                'iva_porcentaje'        => $venta->ivaPorcentaje,
+                'iva_monto'             => $venta->ivaMonto,
+                'total'                 => $venta->total,
+                'forma_pago'            => $venta->formaPago,
+                'estado_pago'           => $venta->estadoPago,
+                'estado'                => $venta->estado,
+                'observaciones'         => $venta->observaciones,
+                'cliente_snapshot'      => $clienteSnapshot,
+            ]);
+        }
 
         if (!$ok) {
             return false;
@@ -450,12 +654,13 @@ class MySqlVentaRepository implements VentaRepositoryInterface
      */
     public function getMetricasKpi(): array
     {
+        $pendExpr = $this->supportsFinCols() ? 'saldo_pendiente' : 'total';
         $sql = "SELECT
             COALESCE(SUM(CASE WHEN DATE(fecha) = CURDATE() AND estado = 'confirmada' THEN total ELSE 0 END), 0) AS ventas_hoy_monto,
             COALESCE(SUM(CASE WHEN DATE(fecha) = CURDATE() AND estado = 'confirmada' THEN 1 ELSE 0 END), 0) AS ventas_hoy_tickets,
             COALESCE(SUM(CASE WHEN DATE(fecha) = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND estado = 'confirmada' THEN total ELSE 0 END), 0) AS ventas_ayer_monto,
             COALESCE(SUM(CASE WHEN DATE(fecha) = DATE_SUB(CURDATE(), INTERVAL 1 DAY) AND estado = 'confirmada' THEN 1 ELSE 0 END), 0) AS ventas_ayer_tickets,
-            COALESCE(SUM(CASE WHEN estado = 'confirmada' AND estado_pago IN ('pendiente', 'parcial') THEN total ELSE 0 END), 0) AS pendientes_monto,
+            COALESCE(SUM(CASE WHEN estado = 'confirmada' AND estado_pago IN ('pendiente', 'parcial') THEN {$pendExpr} ELSE 0 END), 0) AS pendientes_monto,
             COALESCE(SUM(CASE WHEN estado = 'confirmada' AND estado_pago IN ('pendiente', 'parcial') THEN 1 ELSE 0 END), 0) AS pendientes_tickets
         FROM `ventas`";
 
@@ -528,10 +733,21 @@ class MySqlVentaRepository implements VentaRepositoryInterface
             );
         }
 
+        $cobrosByVenta = [];
+        if ($this->supportsCobrosTable()) {
+            $stmtC = $this->pdo->prepare("SELECT * FROM `venta_cobros` WHERE `venta_id` IN ({$placeholders}) ORDER BY `venta_id` ASC, `linea` ASC, `id` ASC");
+            $stmtC->execute($ventaIds);
+            foreach ($stmtC->fetchAll(PDO::FETCH_ASSOC) as $cr) {
+                $cobrosByVenta[(int)$cr['venta_id']][] = VentaCobro::fromArray($cr);
+            }
+        }
+
+        $hasFinCols = $this->supportsFinCols();
         $ventas = [];
         foreach ($ventasRows as $vr) {
             $vId = (int)$vr['id'];
             $items = $itemsByVenta[$vId] ?? [];
+            $cobros = $cobrosByVenta[$vId] ?? [];
 
             $venta = new Venta(
                 id: (string)$vr['id'],
@@ -560,7 +776,15 @@ class MySqlVentaRepository implements VentaRepositoryInterface
                 subtotalNeto: (float)($vr['subtotal_neto'] ?? 0.0),
                 creadoEl: (string)($vr['created_at'] ?? ''),
                 actualizadoEl: (string)($vr['updated_at'] ?? ''),
-                empresaId: isset($vr['empresa_id']) ? (int)$vr['empresa_id'] : (function_exists('company') ? (int)company('id', 1) : 1)
+                empresaId: isset($vr['empresa_id']) ? (int)$vr['empresa_id'] : (function_exists('company') ? (int)company('id', 1) : 1),
+                montoCobrado: $hasFinCols && array_key_exists('monto_cobrado', $vr) ? (float)$vr['monto_cobrado'] : 0.0,
+                saldoPendiente: $hasFinCols && array_key_exists('saldo_pendiente', $vr) ? (float)$vr['saldo_pendiente'] : 0.0,
+                origenTipo: $hasFinCols && !empty($vr['origen_tipo']) ? (string)$vr['origen_tipo'] : Venta::ORIGEN_MOSTRADOR,
+                origenId: $hasFinCols && isset($vr['origen_id']) ? (int)$vr['origen_id'] : null,
+                cotizacionId: $hasFinCols && isset($vr['cotizacion_id']) ? (int)$vr['cotizacion_id'] : null,
+                presupuestoId: $hasFinCols && isset($vr['presupuesto_id']) ? (int)$vr['presupuesto_id'] : null,
+                idempotencyKey: $hasFinCols && isset($vr['idempotency_key']) && $vr['idempotency_key'] !== '' ? (string)$vr['idempotency_key'] : null,
+                cobros: $cobros
             );
 
             $venta->legacyId = $vr['legacy_id'] !== null ? (string)$vr['legacy_id'] : null;
@@ -596,6 +820,9 @@ class MySqlVentaRepository implements VentaRepositoryInterface
             );
         }
 
+        $cobros = $this->supportsCobrosTable() ? $this->getCobrosByVentaId($vId) : [];
+        $hasFinCols = $this->supportsFinCols();
+
         $venta = new Venta(
             id: (string)$vr['id'],
             numeroTicket: (int)$vr['numero_ticket'],
@@ -623,13 +850,181 @@ class MySqlVentaRepository implements VentaRepositoryInterface
             subtotalNeto: (float)($vr['subtotal_neto'] ?? 0.0),
             creadoEl: (string)($vr['created_at'] ?? ''),
             actualizadoEl: (string)($vr['updated_at'] ?? ''),
-            empresaId: isset($vr['empresa_id']) ? (int)$vr['empresa_id'] : (function_exists('company') ? (int)company('id', 1) : 1)
+            empresaId: isset($vr['empresa_id']) ? (int)$vr['empresa_id'] : (function_exists('company') ? (int)company('id', 1) : 1),
+            montoCobrado: $hasFinCols && array_key_exists('monto_cobrado', $vr) ? (float)$vr['monto_cobrado'] : 0.0,
+            saldoPendiente: $hasFinCols && array_key_exists('saldo_pendiente', $vr) ? (float)$vr['saldo_pendiente'] : 0.0,
+            origenTipo: $hasFinCols && !empty($vr['origen_tipo']) ? (string)$vr['origen_tipo'] : Venta::ORIGEN_MOSTRADOR,
+            origenId: $hasFinCols && isset($vr['origen_id']) ? (int)$vr['origen_id'] : null,
+            cotizacionId: $hasFinCols && isset($vr['cotizacion_id']) ? (int)$vr['cotizacion_id'] : null,
+            presupuestoId: $hasFinCols && isset($vr['presupuesto_id']) ? (int)$vr['presupuesto_id'] : null,
+            idempotencyKey: $hasFinCols && isset($vr['idempotency_key']) && $vr['idempotency_key'] !== '' ? (string)$vr['idempotency_key'] : null,
+            cobros: $cobros
         );
 
         $venta->legacyId = $vr['legacy_id'] !== null ? (string)$vr['legacy_id'] : null;
         $venta->legacySource = $vr['legacy_source'] !== null ? (string)$vr['legacy_source'] : null;
 
         return $venta;
+    }
+
+    public function saveCobro(VentaCobro $cobro): VentaCobro
+    {
+        if (!$this->supportsCobrosTable()) {
+            return $cobro;
+        }
+
+        if ($cobro->linea <= 0) {
+            $cobro->linea = $this->getNextLineaCobro($cobro->ventaId);
+        }
+
+        $fechaSql = !empty($cobro->fecha) ? date('Y-m-d H:i:s', strtotime($cobro->fecha)) : date('Y-m-d H:i:s');
+        $usuarioId = $cobro->usuarioId ?? $this->resolveUsuarioId($cobro->usuario);
+
+        $stmt = $this->pdo->prepare(
+            'INSERT INTO `venta_cobros` (
+                `empresa_id`,
+                `venta_id`,
+                `linea`,
+                `presupuesto_cobro_id`,
+                `caja_movimiento_id`,
+                `caja_movimiento_reverso_id`,
+                `concepto`,
+                `importe`,
+                `medio_pago`,
+                `fecha`,
+                `referencia`,
+                `observacion`,
+                `estado`,
+                `idempotency_key`,
+                `usuario_id`,
+                `usuario`
+            ) VALUES (
+                :empresa_id,
+                :venta_id,
+                :linea,
+                :presupuesto_cobro_id,
+                :caja_movimiento_id,
+                :caja_movimiento_reverso_id,
+                :concepto,
+                :importe,
+                :medio_pago,
+                :fecha,
+                :referencia,
+                :observacion,
+                :estado,
+                :idempotency_key,
+                :usuario_id,
+                :usuario
+            )'
+        );
+
+        $stmt->execute([
+            'empresa_id'                 => $cobro->empresaId,
+            'venta_id'                   => $cobro->ventaId,
+            'linea'                      => $cobro->linea,
+            'presupuesto_cobro_id'       => $cobro->presupuestoCobroId,
+            'caja_movimiento_id'         => $cobro->cajaMovimientoId,
+            'caja_movimiento_reverso_id' => $cobro->cajaMovimientoReversoId,
+            'concepto'                   => $cobro->concepto,
+            'importe'                    => round($cobro->importe, 2),
+            'medio_pago'                 => $cobro->medioPago,
+            'fecha'                      => $fechaSql,
+            'referencia'                 => $cobro->referencia,
+            'observacion'                => $cobro->observacion,
+            'estado'                     => $cobro->estado,
+            'idempotency_key'            => $cobro->idempotencyKey,
+            'usuario_id'                 => $usuarioId,
+            'usuario'                    => $cobro->usuario,
+        ]);
+
+        $cobro->id = (int)$this->pdo->lastInsertId();
+        $cobro->usuarioId = $usuarioId;
+        return $cobro;
+    }
+
+    /**
+     * @return array<int, VentaCobro>
+     */
+    public function getCobrosByVentaId(int $ventaId): array
+    {
+        if (!$this->supportsCobrosTable() || $ventaId <= 0) {
+            return [];
+        }
+
+        $stmt = $this->pdo->prepare('SELECT * FROM `venta_cobros` WHERE `venta_id` = :vid ORDER BY `linea` ASC, `id` ASC');
+        $stmt->execute(['vid' => $ventaId]);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+        return array_map(fn(array $r) => VentaCobro::fromArray($r), $rows);
+    }
+
+    public function findCobroByIdempotencyKey(int $ventaId, string $key): ?VentaCobro
+    {
+        $cleanKey = trim($key);
+        if (!$this->supportsCobrosTable() || $ventaId <= 0 || $cleanKey === '') {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare('SELECT * FROM `venta_cobros` WHERE `venta_id` = :vid AND `idempotency_key` = :k LIMIT 1');
+        $stmt->execute(['vid' => $ventaId, 'k' => $cleanKey]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? VentaCobro::fromArray($row) : null;
+    }
+
+    public function findCobroByPresupuestoCobroId(int $presupuestoCobroId): ?VentaCobro
+    {
+        if (!$this->supportsCobrosTable() || $presupuestoCobroId <= 0) {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare('SELECT * FROM `venta_cobros` WHERE `presupuesto_cobro_id` = :pcid LIMIT 1');
+        $stmt->execute(['pcid' => $presupuestoCobroId]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? VentaCobro::fromArray($row) : null;
+    }
+
+    public function anularCobro(int $cobroId, string $usuario, string $motivo, ?int $reversoId = null): bool
+    {
+        if (!$this->supportsCobrosTable() || $cobroId <= 0) {
+            return false;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'UPDATE `venta_cobros`
+             SET `estado` = :estado,
+                 `caja_movimiento_reverso_id` = COALESCE(:reverso_id, `caja_movimiento_reverso_id`),
+                 `anulado_el` = NOW(),
+                 `anulado_por` = :anulado_por,
+                 `motivo_anulacion` = :motivo,
+                 `updated_at` = NOW()
+             WHERE `id` = :id AND `estado` = :estado_actual'
+        );
+
+        return $stmt->execute([
+            'estado'        => VentaCobro::ESTADO_ANULADO,
+            'reverso_id'    => $reversoId,
+            'anulado_por'   => $usuario,
+            'motivo'        => $motivo,
+            'id'            => $cobroId,
+            'estado_actual' => VentaCobro::ESTADO_VALIDO,
+        ]);
+    }
+
+    public function getNextLineaCobro(int $ventaId): int
+    {
+        if (!$this->supportsCobrosTable() || $ventaId <= 0) {
+            return 1;
+        }
+
+        $sql = $this->pdo->inTransaction()
+            ? 'SELECT COALESCE(MAX(`linea`), 0) FROM `venta_cobros` WHERE `venta_id` = :vid FOR UPDATE'
+            : 'SELECT COALESCE(MAX(`linea`), 0) FROM `venta_cobros` WHERE `venta_id` = :vid';
+
+        $stmt = $this->pdo->prepare($sql);
+        $stmt->execute(['vid' => $ventaId]);
+        return ((int)$stmt->fetchColumn()) + 1;
     }
 
     private function resolveClienteId(?string $clienteId): ?int

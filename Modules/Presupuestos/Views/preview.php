@@ -1168,7 +1168,7 @@ $formatCodigoPos = static function (?string $codigo): string {
                                          alt="Esquema <?= htmlspecialchars($t->codigo ?? 'Item', ENT_QUOTES) ?>"
                                          class="item-drawing-thumb" style="max-height:85px; max-width:125px; width:auto; object-fit:contain;" />
                                 <?php else: ?>
-                                    <?php if ($cat === 'accesorio' || $cat === 'servicio'): ?>
+                                    <?php if ($cat === 'accesorio' || $cat === 'servicio' || $cat === 'mampara'): ?>
                                         <div style="font-size:11px; color:#94a3b8; font-weight:600;">
                                             —
                                         </div>
@@ -1211,7 +1211,7 @@ $formatCodigoPos = static function (?string $codigo): string {
 
                             <!-- Descripción / Materiales / Medidas -->
                             <td>
-                                <?php if ($cat === 'accesorio' || $cat === 'servicio'): ?>
+                                <?php if ($cat === 'accesorio' || $cat === 'servicio' || $cat === 'mampara'): ?>
                                     <div class="item-title">
                                         <?= htmlspecialchars($t->descripcionOriginal !== '' ? $t->descripcionOriginal : ($t->tipoItem ?? ucfirst($cat)), ENT_QUOTES) ?>
                                     </div>
@@ -1507,39 +1507,66 @@ $formatCodigoPos = static function (?string $codigo): string {
                     || stripos($condicionVigente, 'consumidor') !== false);
 
                 $rawSubtotal = $presupuesto->campo('subtotal')->getActual() ?? ($totales['subtotal'] ?? 0);
-                $subtotalCeil = (float)ceil((float)$rawSubtotal);
+                $esOrigenCotizador = ($presupuesto->origen === 'cotizador');
 
                 $descuentoMonto = 0.0;
                 $descPorc = 0.0;
 
-                if ($esPlusIva) {
-                    $rawAlic = $presupuesto->campo('alicuota_iva')->getActual() ?? ($totales['alicuota_iva'] ?? null);
-                    $alicuota = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
-                    $ivaCalculado = round($subtotalCeil * $alicuota, 2);
-                    $totalCeil = (float)ceil($subtotalCeil + $ivaCalculado);
-                    $condicionDisplay = '+ IVA';
-                    $alicuotaPorc = $alicuota * 100;
-                    $mostrarLineasIva = true;
-                } elseif ($esConsumidorFinal) {
-                    $ivaCalculado = 0.0;
-                    $baseCf = (float)ceil($subtotalCeil * 1.21);
+                if ($esOrigenCotizador) {
+                    $subtotalCeil = round((float)$rawSubtotal, 2);
                     $descPorc = (float)($totales['descuento_efectivo_porcentaje'] ?? 0);
-                    if ($descPorc > 0) {
-                        $descuentoMonto = round($baseCf * ($descPorc / 100.0), 2);
-                        $totalCeil = (float)ceil($baseCf - $descuentoMonto);
+                    $descuentoMonto = $descPorc > 0
+                        ? round($subtotalCeil * ($descPorc / 100.0), 2)
+                        : round((float)($totales['descuento_efectivo_monto'] ?? 0), 2);
+                    $baseImponibleCot = max(0.0, round($subtotalCeil - $descuentoMonto, 2));
+
+                    if ($esPlusIva) {
+                        $rawAlic = $presupuesto->campo('alicuota_iva')->getActual() ?? ($totales['alicuota_iva'] ?? null);
+                        $alicuota = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
+                        $ivaCalculado = round($baseImponibleCot * $alicuota, 2);
+                        $totalCeil = round($baseImponibleCot + $ivaCalculado, 2);
+                        $condicionDisplay = '+ IVA';
+                        $alicuotaPorc = $alicuota * 100;
+                        $mostrarLineasIva = true;
                     } else {
-                        $descuentoMonto = 0.0;
-                        $totalCeil = $baseCf;
+                        $ivaCalculado = 0.0;
+                        $totalCeil = $baseImponibleCot;
+                        $condicionDisplay = $condicionVigente !== '' ? $condicionVigente : 'Consumidor final';
+                        $alicuotaPorc = 0.0;
+                        $mostrarLineasIva = false;
                     }
-                    $condicionDisplay = 'Consumidor final';
-                    $alicuotaPorc = 0.0;
-                    $mostrarLineasIva = false;
                 } else {
-                    $ivaCalculado = 0.0;
-                    $totalCeil = $subtotalCeil;
-                    $condicionDisplay = ($condicionVigente === 'IVA Incluido' || $condicionVigente === 'Exento') ? $condicionVigente : 'Consumidor final';
-                    $alicuotaPorc = 0.0;
-                    $mostrarLineasIva = false;
+                    $subtotalCeil = (float)ceil((float)$rawSubtotal);
+
+                    if ($esPlusIva) {
+                        $rawAlic = $presupuesto->campo('alicuota_iva')->getActual() ?? ($totales['alicuota_iva'] ?? null);
+                        $alicuota = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
+                        $ivaCalculado = round($subtotalCeil * $alicuota, 2);
+                        $totalCeil = (float)ceil($subtotalCeil + $ivaCalculado);
+                        $condicionDisplay = '+ IVA';
+                        $alicuotaPorc = $alicuota * 100;
+                        $mostrarLineasIva = true;
+                    } elseif ($esConsumidorFinal) {
+                        $ivaCalculado = 0.0;
+                        $baseCf = (float)ceil($subtotalCeil * 1.21);
+                        $descPorc = (float)($totales['descuento_efectivo_porcentaje'] ?? 0);
+                        if ($descPorc > 0) {
+                            $descuentoMonto = round($baseCf * ($descPorc / 100.0), 2);
+                            $totalCeil = (float)ceil($baseCf - $descuentoMonto);
+                        } else {
+                            $descuentoMonto = 0.0;
+                            $totalCeil = $baseCf;
+                        }
+                        $condicionDisplay = 'Consumidor final';
+                        $alicuotaPorc = 0.0;
+                        $mostrarLineasIva = false;
+                    } else {
+                        $ivaCalculado = 0.0;
+                        $totalCeil = $subtotalCeil;
+                        $condicionDisplay = ($condicionVigente === 'IVA Incluido' || $condicionVigente === 'Exento') ? $condicionVigente : 'Consumidor final';
+                        $alicuotaPorc = 0.0;
+                        $mostrarLineasIva = false;
+                    }
                 }
                 ?>
                 <div class="total-row">
@@ -1552,6 +1579,12 @@ $formatCodigoPos = static function (?string $codigo): string {
                     <span class="condition-label">Condición:</span>
                     <span class="condition-value"><?= htmlspecialchars($condicionDisplay, ENT_QUOTES) ?></span>
                 </div>
+                <?php if (($esConsumidorFinal || $esOrigenCotizador) && $descuentoMonto > 0): ?>
+                    <div class="total-row-descuento resumen-row">
+                        <span class="condition-label label"><?= $esOrigenCotizador ? 'Descuento comercial' : 'Descuento pago en efectivo' ?> (<?= (float)$descPorc ?>%):</span>
+                        <span class="condition-value money amount">-<?= htmlspecialchars($totales['simbolo'] ?? '$', ENT_QUOTES) ?>&nbsp;<?= number_format((float)$descuentoMonto, 2, ',', '.') ?></span>
+                    </div>
+                <?php endif; ?>
                 <?php if ($mostrarLineasIva): ?>
                     <div class="total-row">
                         <span class="condition-label">Alícuota IVA:</span>
@@ -1562,12 +1595,6 @@ $formatCodigoPos = static function (?string $codigo): string {
                         <span class="condition-value money">
                             <?= htmlspecialchars($totales['simbolo'] ?? '$', ENT_QUOTES) ?> <?= number_format((float)$ivaCalculado, 2, ',', '.') ?>
                         </span>
-                    </div>
-                <?php endif; ?>
-                <?php if ($esConsumidorFinal && $descPorc > 0): ?>
-                    <div class="total-row-descuento resumen-row">
-                        <span class="condition-label label">Descuento pago en efectivo (<?= (float)$descPorc ?>%):</span>
-                        <span class="condition-value money amount">-<?= htmlspecialchars($totales['simbolo'] ?? '$', ENT_QUOTES) ?>&nbsp;<?= number_format((float)$descuentoMonto, 2, ',', '.') ?></span>
                     </div>
                 <?php endif; ?>
 

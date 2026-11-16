@@ -30,6 +30,10 @@ function abrirModalNuevoEmpleado() {
     form.reset();
     form.action = getEmpleadosBaseUrl();
     document.getElementById('empleadoId').value = '';
+    const empDirNuevo = document.getElementById('empDireccion');
+    if (empDirNuevo) empDirNuevo.value = '';
+    const empObsNuevo = document.getElementById('empObservaciones');
+    if (empObsNuevo) empObsNuevo.value = '';
     titulo.textContent = 'Nuevo Empleado';
     subtitulo.textContent = 'Completá los datos del personal de la empresa';
     if (grupoActivo) grupoActivo.style.display = 'none';
@@ -52,9 +56,17 @@ function abrirModalEditarEmpleado(data) {
     document.getElementById('empleadoId').value = data.id || '';
     document.getElementById('empNombre').value = data.nombre || '';
     document.getElementById('empPuesto').value = data.puesto || '';
-    document.getElementById('empSueldo').value = data.sueldo_referencia || '';
+    const empSueldo = document.getElementById('empSueldo');
+    if (empSueldo) {
+        empSueldo.value = data.sueldo_referencia || '';
+    }
     document.getElementById('empTelefono').value = data.telefono || '';
     document.getElementById('empFechaIngreso').value = data.fecha_ingreso || '';
+
+    const empDirEdit = document.getElementById('empDireccion');
+    if (empDirEdit) empDirEdit.value = data.direccion || '';
+    const empObsEdit = document.getElementById('empObservaciones');
+    if (empObsEdit) empObsEdit.value = data.observaciones || '';
 
     const empActivo = document.getElementById('empActivo');
     if (empActivo) {
@@ -94,6 +106,11 @@ function abrirModalAdelanto(empleadoId, empleadoNombre) {
     const fechaInput = document.getElementById('adelantoFecha');
     if (fechaInput && !fechaInput.value) {
         fechaInput.value = new Date().toISOString().split('T')[0];
+    }
+
+    const medioPagoInput = document.getElementById('adelantoMedioPago');
+    if (medioPagoInput) {
+        medioPagoInput.value = 'efectivo';
     }
 
     backdrop.style.display = 'flex';

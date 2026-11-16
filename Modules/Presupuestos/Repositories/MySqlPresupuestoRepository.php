@@ -28,10 +28,69 @@ use Throwable;
 class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
 {
     private PDO $pdo;
+    private ?bool $hasCobrosExtendidos = null;
+    private ?bool $hasCotizadorTrace = null;
 
     public function __construct(?PDO $pdo = null)
     {
         $this->pdo = $pdo ?? Connection::getPdo();
+    }
+
+    public function getPdo(): PDO
+    {
+        return $this->pdo;
+    }
+
+    public function supportsCobrosExtendidos(): bool
+    {
+        if ($this->hasCobrosExtendidos !== null) {
+            return $this->hasCobrosExtendidos;
+        }
+        try {
+            $this->hasCobrosExtendidos = (bool)$this->pdo->query("SHOW COLUMNS FROM `presupuesto_cobros` LIKE 'caja_movimiento_id'")->fetch();
+        } catch (\Throwable) {
+            $this->hasCobrosExtendidos = false;
+        }
+        return $this->hasCobrosExtendidos;
+    }
+
+    public function supportsCotizadorTraceColumns(): bool
+    {
+        if ($this->hasCotizadorTrace !== null) {
+            return $this->hasCotizadorTrace;
+        }
+        try {
+            $this->hasCotizadorTrace = (bool)$this->pdo->query("SHOW COLUMNS FROM `presupuestos` LIKE 'cotizacion_id'")->fetch();
+        } catch (\Throwable) {
+            $this->hasCotizadorTrace = false;
+        }
+        return $this->hasCotizadorTrace;
+    }
+
+    public function getNumericId(string $idOrNumero): ?int
+    {
+        $clean = $this->sanitizeId($idOrNumero);
+        if ($clean === '') {
+            return null;
+        }
+
+        $stmt = $this->pdo->prepare("SELECT `id` FROM `presupuestos` WHERE `numero` = :num LIMIT 1");
+        $stmt->execute(['num' => $clean]);
+        $found = $stmt->fetchColumn();
+        if ($found !== false) {
+            return (int)$found;
+        }
+
+        if (ctype_digit($clean)) {
+            $stmt = $this->pdo->prepare("SELECT `id` FROM `presupuestos` WHERE `id` = :id LIMIT 1");
+            $stmt->execute(['id' => (int)$clean]);
+            $found = $stmt->fetchColumn();
+            if ($found !== false) {
+                return (int)$found;
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -187,7 +246,7 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
 
             // Conservar import_snapshot_json existente si no se provee uno nuevo
             $importSnapshotJson = $existingHeader['import_snapshot_json'] ?? null;
-            if ($importSnapshotJson === null && $presupuesto->origen === 'winproject') {
+            if ($importSnapshotJson === null && ($presupuesto->origen === 'winproject' || $presupuesto->origen === 'cotizador')) {
                 $importSnapshotJson = json_encode($presupuesto->toArray(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             }
 
@@ -232,9 +291,11 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
 
             $presupuestoId = null;
 
+            $hasTraceCols = $this->supportsCotizadorTraceColumns();
+
             if ($existingHeader) {
                 $presupuestoId = (int)$existingHeader['id'];
-                $stmtUpd = $this->pdo->prepare("
+                $sqlUpd = "
                     UPDATE `presupuestos` SET
                         `legacy_source` = COALESCE(:legacy_source, `legacy_source`),
                         `legacy_id` = COALESCE(:legacy_id, `legacy_id`),
@@ -272,11 +333,15 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                         `condicion_validez` = :condicion_validez,
                         `condicion_clausula_ajuste` = :condicion_clausula_ajuste,
                         `condicion_observaciones` = :condicion_observaciones,
-                        `import_snapshot_json` = :import_snapshot_json,
+                        `import_snapshot_json` = :import_snapshot_json,"
+                        . ($hasTraceCols ? "
+                        `cotizacion_id` = COALESCE(:cotizacion_id, `cotizacion_id`),
+                        `venta_id` = COALESCE(:venta_id, `venta_id`),
+                        `convertido_el` = COALESCE(:convertido_el, `convertido_el`)," : "") . "
                         `updated_at` = NOW()
                     WHERE `id` = :id
-                ");
-                $stmtUpd->execute([
+                ";
+                $paramsUpd = [
                     'legacy_source' => $presupuesto->legacySource,
                     'legacy_id' => $presupuesto->legacyId,
                     'empresa_id' => $empresaId,
@@ -315,9 +380,16 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                     'condicion_observaciones' => $condObs,
                     'import_snapshot_json' => $importSnapshotJson,
                     'id' => $presupuestoId,
-                ]);
+                ];
+                if ($hasTraceCols) {
+                    $paramsUpd['cotizacion_id'] = $presupuesto->cotizacionId;
+                    $paramsUpd['venta_id'] = $presupuesto->ventaId;
+                    $paramsUpd['convertido_el'] = $this->normalizarDateTime($presupuesto->convertidoEl);
+                }
+                $stmtUpd = $this->pdo->prepare($sqlUpd);
+                $stmtUpd->execute($paramsUpd);
             } else {
-                $stmtIns = $this->pdo->prepare("
+                $sqlIns = "
                     INSERT INTO `presupuestos` (
                         `legacy_source`, `legacy_id`, `numero`, `empresa_id`, `cliente_id`,
                         `origen`, `estado`, `fecha_original`, `fecha_presupuesto`, `fecha_alta`,
@@ -328,7 +400,8 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                         `empresa_snapshot_json`, `obra_snapshot_json`, `obra_nombre`, `obra_etapa`, `obra_direccion`,
                         `condiciones_comerciales_json`, `condicion_anticipo`, `condicion_saldo`,
                         `condicion_plazo_entrega`, `condicion_validez`, `condicion_clausula_ajuste`,
-                        `condicion_observaciones`, `import_snapshot_json`, `created_at`, `updated_at`
+                        `condicion_observaciones`, `import_snapshot_json`"
+                        . ($hasTraceCols ? ", `cotizacion_id`, `venta_id`, `convertido_el`" : "") . ", `created_at`, `updated_at`
                     ) VALUES (
                         :legacy_source, :legacy_id, :numero, :empresa_id, :cliente_id,
                         :origen, :estado, :fecha_original, :fecha_presupuesto, :fecha_alta,
@@ -339,10 +412,11 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                         :empresa_snapshot_json, :obra_snapshot_json, :obra_nombre, :obra_etapa, :obra_direccion,
                         :condiciones_comerciales_json, :condicion_anticipo, :condicion_saldo,
                         :condicion_plazo_entrega, :condicion_validez, :condicion_clausula_ajuste,
-                        :condicion_observaciones, :import_snapshot_json, NOW(), NOW()
+                        :condicion_observaciones, :import_snapshot_json"
+                        . ($hasTraceCols ? ", :cotizacion_id, :venta_id, :convertido_el" : "") . ", NOW(), NOW()
                     )
-                ");
-                $stmtIns->execute([
+                ";
+                $paramsIns = [
                     'legacy_source' => $presupuesto->legacySource ?? ($presupuesto->origen ?: 'winproject'),
                     'legacy_id' => $presupuesto->legacyId ?? $numero,
                     'numero' => $numero,
@@ -381,7 +455,14 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                     'condicion_clausula_ajuste' => $condClausula,
                     'condicion_observaciones' => $condObs,
                     'import_snapshot_json' => $importSnapshotJson,
-                ]);
+                ];
+                if ($hasTraceCols) {
+                    $paramsIns['cotizacion_id'] = $presupuesto->cotizacionId;
+                    $paramsIns['venta_id'] = $presupuesto->ventaId;
+                    $paramsIns['convertido_el'] = $this->normalizarDateTime($presupuesto->convertidoEl);
+                }
+                $stmtIns = $this->pdo->prepare($sqlIns);
+                $stmtIns->execute($paramsIns);
                 $presupuestoId = (int)$this->pdo->lastInsertId();
             }
 
@@ -626,6 +707,13 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $presupuestoId = (int)$row['id'];
         $numero = (string)$row['numero'];
 
+        // Regla estricta: no eliminar físicamente presupuestos con cobros financieros registrados
+        $stmtCob = $this->pdo->prepare("SELECT COUNT(*) FROM `presupuesto_cobros` WHERE `presupuesto_id` = :pid");
+        $stmtCob->execute(['pid' => $presupuestoId]);
+        if ((int)$stmtCob->fetchColumn() > 0) {
+            return false;
+        }
+
         $iniciarTx = !$this->pdo->inTransaction();
         if ($iniciarTx) {
             $this->pdo->beginTransaction();
@@ -728,17 +816,29 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $stmtCobros->execute(['pid' => $presupuestoId]);
         $rowsCobros = $stmtCobros->fetchAll(PDO::FETCH_ASSOC);
 
+        $ext = $this->supportsCobrosExtendidos();
         $cobros = [];
         foreach ($rowsCobros as $rc) {
             $cobros[] = new Cobro(
-                id: (string)($rc['legacy_id'] ?: 'cob_' . $rc['id']),
+                id: (string)($rc['legacy_id'] ?: ('cob_' . $rc['id'])),
                 concepto: (string)$rc['concepto'],
-                importe: (float)$rc['importe'],
+                importe: round((float)$rc['importe'], 2),
                 fecha: (string)$rc['fecha'],
                 medioPago: (string)$rc['medio_pago'],
                 referencia: $rc['referencia'] !== null ? (string)$rc['referencia'] : null,
                 observacion: $rc['observacion'] !== null ? (string)$rc['observacion'] : null,
-                creadoEn: (string)$rc['created_at']
+                creadoEn: (string)$rc['created_at'],
+                dbId: (int)$rc['id'],
+                presupuestoId: (int)$rc['presupuesto_id'],
+                cajaMovimientoId: $ext && isset($rc['caja_movimiento_id']) ? (int)$rc['caja_movimiento_id'] : null,
+                cajaMovimientoReversoId: $ext && isset($rc['caja_movimiento_reverso_id']) ? (int)$rc['caja_movimiento_reverso_id'] : null,
+                estado: $ext && !empty($rc['estado']) ? (string)$rc['estado'] : Cobro::ESTADO_VALIDO,
+                idempotencyKey: $ext && !empty($rc['idempotency_key']) ? (string)$rc['idempotency_key'] : null,
+                usuarioId: $ext && isset($rc['usuario_id']) ? (int)$rc['usuario_id'] : null,
+                usuario: $ext && !empty($rc['usuario']) ? (string)$rc['usuario'] : null,
+                anuladoEl: $ext && !empty($rc['anulado_el']) ? (string)$rc['anulado_el'] : null,
+                anuladoPor: $ext && !empty($rc['anulado_por']) ? (string)$rc['anulado_por'] : null,
+                motivoAnulacion: $ext && !empty($rc['motivo_anulacion']) ? (string)$rc['motivo_anulacion'] : null
             );
         }
         $gestionOperativa = new GestionOperativa(cobros: $cobros);
@@ -894,7 +994,10 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
             anuladoEn: $condicionesData['anulado_en'] ?? null,
             anuladoPor: $condicionesData['anulado_por'] ?? null,
             legacySource: !empty($row['legacy_source']) ? (string)$row['legacy_source'] : null,
-            legacyId: !empty($row['legacy_id']) ? (string)$row['legacy_id'] : null
+            legacyId: !empty($row['legacy_id']) ? (string)$row['legacy_id'] : null,
+            cotizacionId: !empty($row['cotizacion_id']) ? (int)$row['cotizacion_id'] : null,
+            ventaId: !empty($row['venta_id']) ? (int)$row['venta_id'] : null,
+            convertidoEl: !empty($row['convertido_el']) ? (string)$row['convertido_el'] : null
         );
     }
 
@@ -997,7 +1100,7 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
             ];
             $camposCustomJson = json_encode(array_filter($customData, fn($v) => $v !== null), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-            $categoriaItem = in_array($t->categoriaItem, ['abertura', 'vidrio', 'espejo', 'mosquitero', 'premarco', 'accesorio', 'servicio', 'otro'], true)
+            $categoriaItem = in_array($t->categoriaItem, ['abertura', 'vidrio', 'espejo', 'mosquitero', 'mampara', 'premarco', 'accesorio', 'servicio', 'otro'], true)
                 ? $t->categoriaItem
                 : 'abertura';
 
@@ -1235,19 +1338,24 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $stmtOld->execute(['pid' => $presupuestoId]);
         $existing = [];
         while ($rc = $stmtOld->fetch(PDO::FETCH_ASSOC)) {
-            $key = $rc['legacy_id'] ?: (string)$rc['id'];
-            $existing[$key] = (int)$rc['id'];
+            $dbId = (int)$rc['id'];
+            if (!empty($rc['legacy_id'])) {
+                $existing[(string)$rc['legacy_id']] = $dbId;
+            }
+            $existing['cob_' . $dbId] = $dbId;
         }
 
-        $usadosIds = [];
+        $mediosPermitidos = $this->supportsCobrosExtendidos()
+            ? ['transferencia', 'efectivo', 'cheque', 'tarjeta', 'mercadopago', 'debito', 'credito', 'otro']
+            : ['transferencia', 'efectivo', 'cheque', 'tarjeta', 'otro'];
 
         foreach ($cobros as $cob) {
             /** @var Cobro $cob */
             $cid = $cob->id;
-            $dbId = $existing[$cid] ?? null;
+            $dbId = $cob->dbId ?? ($existing[$cid] ?? null);
 
             $concepto = in_array($cob->concepto, ['anticipo', 'refuerzo', 'saldo', 'otro'], true) ? $cob->concepto : 'anticipo';
-            $medio = in_array($cob->medioPago, ['transferencia', 'efectivo', 'cheque', 'tarjeta', 'otro'], true) ? $cob->medioPago : 'transferencia';
+            $medio = in_array($cob->medioPago, $mediosPermitidos, true) ? $cob->medioPago : 'transferencia';
             $fecha = !empty($cob->fecha) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $cob->fecha) ? $cob->fecha : date('Y-m-d');
 
             if ($dbId !== null) {
@@ -1270,7 +1378,6 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                     'observacion' => $cob->observacion,
                     'id' => $dbId,
                 ]);
-                $usadosIds[] = $dbId;
             } else {
                 $stmtIns = $this->pdo->prepare("
                     INSERT INTO `presupuesto_cobros` (
@@ -1293,16 +1400,9 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
                     'referencia' => $cob->referencia,
                     'observacion' => $cob->observacion,
                 ]);
-                $usadosIds[] = (int)$this->pdo->lastInsertId();
             }
         }
-
-        // Eliminar cobros que fueron quitados
-        foreach ($existing as $k => $oldId) {
-            if (!in_array($oldId, $usadosIds, true)) {
-                $this->pdo->prepare("DELETE FROM `presupuesto_cobros` WHERE `id` = :cid")->execute(['cid' => $oldId]);
-            }
-        }
+        // Historial financiero inmutable: syncCobros nunca elimina filas físicas existentes.
     }
 
     private function resolveClienteId(?string $clienteId, array $clienteData): ?int

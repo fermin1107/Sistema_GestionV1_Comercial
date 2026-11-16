@@ -24,6 +24,8 @@ interface EmpleadoRepositoryInterface
 
     public function eliminar(int $id): bool;
 
+    public function contarMovimientosPorEmpleado(int $id): int;
+
     public function registrarMovimiento(EmpleadoMovimiento $movimiento): int;
 
     public function actualizarCajaMovimientoId(int $movimientoId, int $cajaMovimientoId): bool;

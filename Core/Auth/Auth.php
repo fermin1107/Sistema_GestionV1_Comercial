@@ -139,17 +139,14 @@ class Auth
             $needsSync = true;
         }
 
-        // Actualizar datos de rol si fueron modificados concurrentemente por un administrador
+        // Actualizar datos de rol en sesión si fueron modificados concurrentemente por un administrador
+        // (sin ejecutar escrituras en usuario_roles ni limpiar usuario_permisos durante peticiones de lectura)
         if ($user['rol_id'] !== $dbUser->rolId || $user['rol'] !== ($dbUser->rolCodigo ?? $dbUser->rol)) {
             $user['rol_id'] = $dbUser->rolId;
             $user['rol'] = $dbUser->rolCodigo ?? $dbUser->rol;
             $user['rol_codigo'] = $dbUser->rolCodigo ?? $dbUser->rol;
             $user['roles'] = $dbUser->roles;
             $user['permisos'] = $dbUser->permisos;
-            if ($repo instanceof MySqlUsuarioRepository) {
-                $repo->syncRolesUsuario((int)$dbUser->id, [$dbUser->rolCodigo]);
-                $repo->syncPermisosUsuario((int)$dbUser->id, []);
-            }
             $needsSync = true;
         }
 

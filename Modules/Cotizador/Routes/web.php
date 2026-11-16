@@ -125,6 +125,14 @@ return [
         'action'      => 'marcarEnviada',
         'description' => 'Marcar cotización comercial como enviada al cliente',
     ],
+    'cotizador.convertir-presupuesto' => [
+        'name'        => 'cotizador.convertir-presupuesto',
+        'methods'     => ['POST'],
+        'pattern'     => '/cotizador/{id}/convertir-presupuesto',
+        'controller'  => CotizadorController::class,
+        'action'      => 'convertirPresupuesto',
+        'description' => 'Convertir formalmente una cotización comercial a un Presupuesto del sistema',
+    ],
     'cotizador.imprimir' => [
         'name'        => 'cotizador.imprimir',
         'methods'     => ['GET', 'HEAD'],

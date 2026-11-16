@@ -2,10 +2,10 @@
 declare(strict_types=1);
 
 /** @var array<string, mixed> $company */
-/** @var string $presupuestoNumero */
-/** @var string $presupuestoEstado */
-/** @var string $presupuestoCliente */
-/** @var string $presupuestoObra */
+/** @var string|null $presupuestoNumero */
+/** @var string|null $presupuestoEstado */
+/** @var string|null $presupuestoCliente */
+/** @var string|null $presupuestoObra */
 /** @var float|null $presupuestoTotal */
 /** @var int $presupuestoCantItems */
 ?>
@@ -31,11 +31,34 @@ declare(strict_types=1);
     </div>
 <?php endif; ?>
 
-<!-- ACCESO RÁPIDO: PRESUPUESTO EN PROCESO (HERO CARD MURANO) -->
+<!-- ACCESO RÁPIDO: ÚLTIMO PRESUPUESTO ACTIVO -->
 <section class="card" style="border-left: 4px solid var(--brand-accent); padding: 24px; margin-bottom: 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px;">
-    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5; margin-bottom: 8px;">
-            Edición interactiva de aberturas, tipologías, medidas, línea, color, vidrio, accesorios, condiciones comerciales y totales.
-    </p>
+    <?php if (!empty($presupuestoNumero)): ?>
+        <div>
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: var(--brand-primary); margin-bottom: 4px;">
+                Último Presupuesto #<?= htmlspecialchars((string)$presupuestoNumero, ENT_QUOTES) ?> &bull; <?= htmlspecialchars(ucfirst((string)$presupuestoEstado), ENT_QUOTES) ?>
+            </div>
+            <div style="font-size: 15px; font-weight: 700; color: var(--text-primary); margin-bottom: 4px;">
+                <?= htmlspecialchars((string)$presupuestoCliente, ENT_QUOTES) ?>
+                <?php if (!empty($presupuestoObra)): ?>
+                    <span style="font-weight: 500; color: var(--text-muted);">&mdash; <?= htmlspecialchars((string)$presupuestoObra, ENT_QUOTES) ?></span>
+                <?php endif; ?>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5; margin: 0;">
+                <?= (int)$presupuestoCantItems ?> ítem(s) registrados<?= $presupuestoTotal !== null ? ' &bull; Total: $ ' . number_format((float)$presupuestoTotal, 2, ',', '.') : '' ?>
+            </p>
+        </div>
+        <a href="<?= url('/presupuestos/' . rawurlencode((string)$presupuestoNumero)) ?>" class="btn btn-primary" style="text-decoration: none;">
+            Abrir Presupuesto &rarr;
+        </a>
+    <?php else: ?>
+        <p style="font-size: 13px; color: var(--text-muted); line-height: 1.5; margin: 0;">
+            Edición interactiva de aberturas, tipologías, medidas, línea, color, vidrio, accesorios, condiciones comerciales y totales para <?= htmlspecialchars((string)company('nombre_comercial', 'Sistema de Gestión'), ENT_QUOTES) ?>.
+        </p>
+        <a href="<?= url('/presupuestos') ?>" class="btn btn-primary" style="text-decoration: none;">
+            Ir a Presupuestos &rarr;
+        </a>
+    <?php endif; ?>
 </section>
 
 <!-- SECCIÓN: MÓDULOS DE LA ARQUITECTURA -->

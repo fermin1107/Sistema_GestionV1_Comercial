@@ -8,6 +8,7 @@ use App\Core\Auth\Auth;
 use App\Core\Security\Csrf;
 use App\Modules\Cotizador\Services\CotizadorCalculoService;
 use App\Modules\Cotizador\Services\CotizacionesService;
+use App\Modules\Cotizador\Services\CotizadorConversionService;
 use App\Modules\Cotizador\Services\CotizadorPdfService;
 use App\Modules\Clientes\Services\ClienteQueryService;
 use Throwable;
@@ -25,17 +26,20 @@ class CotizadorController
     private CotizacionesService $cotizacionesService;
     private ClienteQueryService $clienteQuery;
     private ?CotizadorPdfService $pdfService;
+    private CotizadorConversionService $conversionService;
 
     public function __construct(
         ?CotizadorCalculoService $calculoService = null,
         ?CotizacionesService $cotizacionesService = null,
         ?ClienteQueryService $clienteQuery = null,
-        ?CotizadorPdfService $pdfService = null
+        ?CotizadorPdfService $pdfService = null,
+        ?CotizadorConversionService $conversionService = null
     ) {
         $this->calculoService = $calculoService ?? new CotizadorCalculoService();
         $this->cotizacionesService = $cotizacionesService ?? new CotizacionesService(null, $this->calculoService);
         $this->clienteQuery = $clienteQuery ?? new ClienteQueryService();
         $this->pdfService = $pdfService;
+        $this->conversionService = $conversionService ?? new CotizadorConversionService();
     }
 
     /**
@@ -164,12 +168,16 @@ class CotizadorController
         $extraCss = ['/module-assets/Cotizador/css/cotizador.css?v=2'];
 
         $viewData = [
-            'cotizacion'   => $cotizacion,
-            'flashSuccess' => $flashSuccess,
-            'flashError'   => $flashError,
-            'puedeEditar'  => Auth::can('cotizador.editar') && $cotizacion['estado'] !== 'convertida',
-            'puedePrecios' => Auth::isAdmin(),
-            'esAdmin'      => Auth::isAdmin(),
+            'cotizacion'     => $cotizacion,
+            'flashSuccess'   => $flashSuccess,
+            'flashError'     => $flashError,
+            'puedeEditar'    => Auth::can('cotizador.editar') && $cotizacion['estado'] !== 'convertida',
+            'puedeConvertir' => Auth::can('cotizador.convertir')
+                && !in_array((string)$cotizacion['estado'], ['convertida', 'anulada'], true)
+                && empty($cotizacion['presupuesto_id'])
+                && empty($cotizacion['venta_id']),
+            'puedePrecios'   => Auth::isAdmin(),
+            'esAdmin'        => Auth::isAdmin(),
         ];
 
         extract($viewData);
@@ -265,13 +273,66 @@ class CotizadorController
      */
     public function marcarEnviada(string|int $id): void
     {
-        Auth::requirePermission('cotizador.ver');
+        Auth::requirePermission('cotizador.editar');
+        Csrf::validateRequest();
         header('Content-Type: application/json; charset=utf-8');
 
         $empresaId = Auth::empresaId();
         $ok = $this->cotizacionesService->marcarEnviada((int)$id, $empresaId);
 
         echo json_encode(['success' => $ok], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    /**
+     * POST /cotizador/{id}/convertir-presupuesto
+     * Convierte formalmente la cotización en un Presupuesto conservando precios y snapshots.
+     */
+    public function convertirPresupuesto(string|int $id): void
+    {
+        Auth::requirePermission('cotizador.convertir');
+        Csrf::validateRequest();
+
+        $cotizacionId = (int)$id;
+        $empresaId = Auth::empresaId();
+        $user = Auth::user();
+        $usuarioId = isset($user['id']) ? (int)$user['id'] : null;
+        $usuarioNombre = (string)($user['nombre'] ?? ($user['usuario'] ?? ($user['username'] ?? 'Sistema')));
+
+        $resultado = $this->conversionService->convertirAPresupuesto(
+            $cotizacionId,
+            $empresaId,
+            $usuarioId,
+            $usuarioNombre
+        );
+
+        $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+            || str_contains((string)($_SERVER['CONTENT_TYPE'] ?? ''), 'application/json')
+            || str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json');
+
+        $presupuestoUrl = !empty($resultado['presupuesto_numero'])
+            ? url('/presupuestos/' . rawurlencode((string)$resultado['presupuesto_numero']))
+            : null;
+        $detalleUrl = url('/cotizador/' . $cotizacionId);
+
+        if ($isAjax) {
+            if (!$resultado['success']) {
+                http_response_code(!empty($resultado['already_converted']) ? 409 : 422);
+            }
+            header('Content-Type: application/json; charset=utf-8');
+            $resultado['presupuesto_url'] = $presupuestoUrl;
+            $resultado['redirect'] = $detalleUrl;
+            echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
+        if ($resultado['success']) {
+            $_SESSION['flash_cotizador_success'] = $resultado['message'];
+        } else {
+            $_SESSION['flash_cotizador_error'] = $resultado['message'];
+        }
+
+        header('Location: ' . $detalleUrl);
         exit;
     }
 
@@ -374,6 +435,7 @@ class CotizadorController
     public function apiCalcularItem(): void
     {
         Auth::requirePermission('cotizador.ver');
+        Csrf::validateRequest();
         header('Content-Type: application/json; charset=utf-8');
 
         $inputRaw = file_get_contents('php://input');

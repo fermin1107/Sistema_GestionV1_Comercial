@@ -75,32 +75,35 @@ class GestionOperativa implements JsonSerializable
 
     public function calcularTotalCobrado(): float
     {
-        $sum = 0.0;
+        $sumCents = 0;
         foreach ($this->cobros as $cobro) {
-            $sum += $cobro->importe;
+            if ($cobro->esValido()) {
+                $sumCents += max(0, (int)round($cobro->importe * 100));
+            }
         }
-        return round($sum, 2);
+        return round($sumCents / 100, 2);
     }
 
     public function calcularSaldoPendiente(float $totalPresupuesto): float
     {
-        $cobrado = $this->calcularTotalCobrado();
-        return round(max(0.0, $totalPresupuesto - $cobrado), 2);
+        $totalCents = max(0, (int)round($totalPresupuesto * 100));
+        $cobradoCents = (int)round($this->calcularTotalCobrado() * 100);
+        return round(max(0, $totalCents - $cobradoCents) / 100, 2);
     }
 
     public function agregarCobro(Cobro $cobro, float $totalPresupuesto): void
     {
-        if ($cobro->importe <= 0) {
+        $importeCents = (int)round($cobro->importe * 100);
+        if ($importeCents <= 0) {
             throw new InvalidArgumentException('El importe del cobro debe ser estrictamente mayor a cero.');
         }
 
-        $saldoPendiente = $this->calcularSaldoPendiente($totalPresupuesto);
-        // Permitir margen por redondeo de centavos (0.01)
-        if (($cobro->importe - $saldoPendiente) > 0.01) {
+        $saldoCents = (int)round($this->calcularSaldoPendiente($totalPresupuesto) * 100);
+        if ($importeCents > $saldoCents) {
             throw new InvalidArgumentException(sprintf(
                 'El importe ($ %s) excede el saldo pendiente ($ %s). No se permite saldo negativo ni sobrepago accidental.',
-                number_format($cobro->importe, 2, ',', '.'),
-                number_format($saldoPendiente, 2, ',', '.')
+                number_format($importeCents / 100, 2, ',', '.'),
+                number_format($saldoCents / 100, 2, ',', '.')
             ));
         }
 
@@ -120,7 +123,7 @@ class GestionOperativa implements JsonSerializable
     public function tieneAnticipo(): bool
     {
         foreach ($this->cobros as $c) {
-            if ($c->isAnticipo()) {
+            if ($c->esValido() && $c->isAnticipo()) {
                 return true;
             }
         }
@@ -129,11 +132,12 @@ class GestionOperativa implements JsonSerializable
 
     public function getEstadoCobranza(float $totalPresupuesto): string
     {
-        $cobrado = $this->calcularTotalCobrado();
-        if ($cobrado <= 0.0) {
+        $totalCents = max(0, (int)round($totalPresupuesto * 100));
+        $cobradoCents = (int)round($this->calcularTotalCobrado() * 100);
+        if ($cobradoCents <= 0) {
             return 'sin_cobros';
         }
-        if ($cobrado >= ($totalPresupuesto - 0.01)) {
+        if ($cobradoCents >= $totalCents) {
             return 'cobrado';
         }
         return 'parcial';

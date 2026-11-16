@@ -14,6 +14,7 @@ use App\Modules\Presupuestos\Domain\Presupuesto;
 use App\Modules\Presupuestos\Domain\Tipologia;
 use App\Modules\Presupuestos\Repositories\PresupuestoRepositoryInterface;
 use App\Modules\Presupuestos\Repositories\MySqlPresupuestoRepository;
+use App\Modules\Presupuestos\Services\PresupuestoCobroService;
 
 /**
  * PresupuestoController
@@ -29,16 +30,28 @@ use App\Modules\Presupuestos\Repositories\MySqlPresupuestoRepository;
 class PresupuestoController
 {
     private PresupuestoRepositoryInterface $repo;
+    private ?PresupuestoCobroService $cobroService = null;
     /** @var array<string, mixed> */
     private array $company;
     private string $storageProcesados;
 
-    public function __construct(?PresupuestoRepositoryInterface $repo = null)
-    {
+    public function __construct(
+        ?PresupuestoRepositoryInterface $repo = null,
+        ?PresupuestoCobroService $cobroService = null
+    ) {
         $this->repo = $repo ?? new MySqlPresupuestoRepository();
+        $this->cobroService = $cobroService;
         $config = require dirname(__DIR__, 3) . '/config/app.php';
         $this->company = $config['company'] ?? [];
         $this->storageProcesados = storage_path('procesados');
+    }
+
+    public function getCobroService(): PresupuestoCobroService
+    {
+        if ($this->cobroService === null) {
+            $this->cobroService = new PresupuestoCobroService($this->repo);
+        }
+        return $this->cobroService;
     }
 
     public function getRepository(): PresupuestoRepositoryInterface
@@ -48,17 +61,21 @@ class PresupuestoController
 
     public function handle(?string $id = null): void
     {
+        // Comprobar autorización de lectura general antes de servir imágenes o datos
+        Auth::requirePermission('presupuestos.ver');
+
         // 1. Servicio seguro de imágenes persistidas
         if (isset($_GET['img']) && is_string($_GET['img'])) {
             $this->serveImage($_GET['img']);
             return;
         }
 
-        // Comprobar autorización de lectura general
-        Auth::requirePermission('presupuestos.ver');
-
         // 2. Repositorio desacoplado (capa de persistencia)
-        $id = $id ?? (isset($_GET['id']) && is_string($_GET['id']) ? trim($_GET['id']) : '95288');
+        $id = $id ?? (isset($_GET['id']) && is_string($_GET['id']) ? trim($_GET['id']) : '');
+        if ($id === '') {
+            redirect('/presupuestos');
+            return;
+        }
         $presupuesto = $this->repo->getById($id);
 
         if (!$presupuesto) {
@@ -239,17 +256,27 @@ class PresupuestoController
             return;
         }
 
-        $usuario = Auth::name() ?? 'Usuario';
-        $presupuesto->anular($usuario);
-        $saved = $this->repo->save($presupuesto);
+        $usuario = Auth::username() ?? (Auth::name() ?? 'Usuario');
+        $usuarioId = Auth::id() !== null && is_numeric(Auth::id()) ? (int)Auth::id() : null;
+        $resAnul = $this->getCobroService()->anularPresupuesto(
+            presupuestoIdOrNumero: $cleanId,
+            motivo: 'Anulación de presupuesto #' . $presupuesto->numero,
+            empresaId: Auth::empresaId(),
+            usuarioId: $usuarioId,
+            usuario: $usuario
+        );
 
-        if (!$saved) {
+        if (empty($resAnul['success'])) {
+            $errMsg = (string)($resAnul['error'] ?? 'Error al anular el presupuesto.');
+            $errCode = (int)($resAnul['code'] ?? 500);
             if (!$isAjax) {
-                redirect('/presupuestos/' . urlencode($cleanId) . '?error=' . urlencode('Error al guardar el estado anulado en el presupuesto.'));
+                redirect('/presupuestos/' . urlencode($cleanId) . '?error=' . urlencode($errMsg));
             }
-            $this->jsonError('Error al guardar el estado anulado en el presupuesto.', 500);
+            $this->jsonError($errMsg, $errCode);
             return;
         }
+
+        $presupuesto = $resAnul['presupuesto'] ?? $presupuesto;
 
         if (!$isAjax) {
             redirect('/presupuestos/' . urlencode($cleanId));
@@ -293,6 +320,15 @@ class PresupuestoController
                 redirect('/presupuestos/' . urlencode($cleanId) . '?error=' . urlencode($msg));
             }
             $this->jsonError($msg, 422);
+            return;
+        }
+
+        if ($presupuesto->getGestionOperativa()->calcularTotalCobrado() > 0.0) {
+            $msg = 'No se puede reabrir a borrador un presupuesto con cobros válidos activos. Reversar primero los cobros asociados.';
+            if (!$isAjax) {
+                redirect('/presupuestos/' . urlencode($cleanId) . '?error=' . urlencode($msg));
+            }
+            $this->jsonError($msg, 409);
             return;
         }
 
@@ -436,7 +472,7 @@ class PresupuestoController
             }
 
             $cat = mb_strtolower($rawCat, 'UTF-8');
-            $validCats = ['abertura', 'mosquitero', 'vidrio', 'espejo', 'premarco', 'accesorio', 'servicio'];
+            $validCats = ['abertura', 'mosquitero', 'vidrio', 'espejo', 'mampara', 'premarco', 'accesorio', 'servicio'];
             if (!in_array($cat, $validCats, true) || $tipologiaElegida !== null) {
                 $cat = 'abertura';
             }
@@ -607,7 +643,8 @@ class PresupuestoController
 
             // Guardado completo del presupuesto
             $raw = file_get_contents('php://input');
-            $payload = json_decode($raw, true);
+            $decoded = json_decode((string)$raw, true);
+            $payload = is_array($decoded) ? $decoded : (!empty($_POST) ? $_POST : null);
 
             if (!is_array($payload)) {
                 $this->jsonError('Datos inválidos recibidos.', 400);
@@ -735,7 +772,9 @@ class PresupuestoController
             // Actualizar totales
             if (!empty($payload['totales']) && is_array($payload['totales'])) {
                 if (array_key_exists('subtotal', $payload['totales'])) {
-                    $presupuesto->actualizarCampo('subtotal', (float)ceil((float)$payload['totales']['subtotal']));
+                    $subRaw = (float)$payload['totales']['subtotal'];
+                    $subVal = $presupuesto->origen === 'cotizador' ? round($subRaw, 2) : (float)ceil($subRaw);
+                    $presupuesto->actualizarCampo('subtotal', $subVal);
                 }
                 if (array_key_exists('iva_condicion', $payload['totales'])) {
                     $presupuesto->actualizarCampo('iva_condicion', (string)$payload['totales']['iva_condicion']);
@@ -818,37 +857,33 @@ class PresupuestoController
                     Auth::requirePermission('presupuestos.confirmar');
                 }
                 $raw = file_get_contents('php://input');
-                $payload = json_decode($raw, true) ?? $_POST;
+                $payload = json_decode((string)$raw, true);
+                if (!is_array($payload)) {
+                    $payload = $_POST;
+                }
 
-                $concepto = (string)($payload['concepto'] ?? 'anticipo');
-                $importe = (float)($payload['importe'] ?? 0.0);
-                $fecha = !empty($payload['fecha']) ? (string)$payload['fecha'] : date('Y-m-d');
-                $medioPago = (string)($payload['medio_pago'] ?? 'transferencia');
-                $referencia = !empty($payload['referencia']) ? (string)$payload['referencia'] : null;
-                $observacion = !empty($payload['observacion']) ? (string)$payload['observacion'] : null;
+                $usuario = Auth::username() ?? (Auth::name() ?? 'sistema');
+                $usuarioId = Auth::id() !== null && is_numeric(Auth::id()) ? (int)Auth::id() : null;
+                $res = $this->getCobroService()->registrarCobro(
+                    presupuestoIdOrNumero: $presupuesto->numero ?: $id,
+                    payload: $payload,
+                    empresaId: Auth::empresaId(),
+                    usuarioId: $usuarioId,
+                    usuario: $usuario
+                );
 
-                try {
-                    $cobro = Cobro::crear(
-                        concepto: $concepto,
-                        importe: $importe,
-                        fecha: $fecha,
-                        medioPago: $medioPago,
-                        referencia: $referencia,
-                        observacion: $observacion
-                    );
-
-                    $gestion->agregarCobro($cobro, $totalPresupuesto);
-                    $this->repo->save($presupuesto);
-
-                    $this->jsonSuccess('Cobro registrado exitosamente.', [
-                        'cobro' => $cobro->toArray(),
-                        'total_cobrado' => $gestion->calcularTotalCobrado(),
-                        'saldo_pendiente' => $gestion->calcularSaldoPendiente($totalPresupuesto),
-                        'estado_cobranza' => $gestion->getEstadoCobranza($totalPresupuesto),
-                        'cobros' => array_map(fn (Cobro $c) => $c->toArray(), $gestion->cobros),
+                if (!empty($res['success'])) {
+                    $msg = !empty($res['duplicado']) ? 'Cobro ya registrado previamente (idempotente).' : 'Cobro registrado exitosamente.';
+                    $this->jsonSuccess($msg, [
+                        'cobro'           => $res['cobro'] ?? [],
+                        'duplicado'       => !empty($res['duplicado']),
+                        'total_cobrado'   => $res['total_cobrado'] ?? 0.0,
+                        'saldo_pendiente' => $res['saldo_pendiente'] ?? $totalPresupuesto,
+                        'estado_cobranza' => $res['estado_cobranza'] ?? 'sin_cobros',
+                        'cobros'          => $res['cobros'] ?? [],
                     ]);
-                } catch (\Throwable $e) {
-                    $this->jsonError($e->getMessage(), 400);
+                } else {
+                    $this->jsonError((string)($res['error'] ?? 'No se pudo registrar el cobro.'), (int)($res['code'] ?? 400));
                 }
             }
 
@@ -857,19 +892,35 @@ class PresupuestoController
                     Auth::requirePermission('presupuestos.anular');
                 }
                 $raw = file_get_contents('php://input');
-                $payload = json_decode($raw, true) ?? $_POST;
+                $payload = json_decode((string)$raw, true);
+                if (!is_array($payload)) {
+                    $payload = $_POST;
+                }
                 $idCobro = (string)($payload['id_cobro'] ?? '');
+                $motivo = trim((string)($payload['motivo'] ?? 'Anulación manual de cobro desde Presupuesto'));
+                $usuario = Auth::username() ?? (Auth::name() ?? 'sistema');
+                $usuarioId = Auth::id() !== null && is_numeric(Auth::id()) ? (int)Auth::id() : null;
 
-                if ($gestion->eliminarCobro($idCobro)) {
-                    $this->repo->save($presupuesto);
-                    $this->jsonSuccess('Cobro eliminado exitosamente.', [
-                        'total_cobrado' => $gestion->calcularTotalCobrado(),
-                        'saldo_pendiente' => $gestion->calcularSaldoPendiente($totalPresupuesto),
-                        'estado_cobranza' => $gestion->getEstadoCobranza($totalPresupuesto),
-                        'cobros' => array_map(fn (Cobro $c) => $c->toArray(), $gestion->cobros),
+                $res = $this->getCobroService()->reversarCobro(
+                    presupuestoIdOrNumero: $presupuesto->numero ?: $id,
+                    idCobro: $idCobro,
+                    motivo: $motivo,
+                    empresaId: Auth::empresaId(),
+                    usuarioId: $usuarioId,
+                    usuario: $usuario
+                );
+
+                if (!empty($res['success'])) {
+                    $this->jsonSuccess('Cobro reversado exitosamente.', [
+                        'cobro'           => $res['cobro'] ?? [],
+                        'duplicado'       => !empty($res['duplicado']),
+                        'total_cobrado'   => $res['total_cobrado'] ?? 0.0,
+                        'saldo_pendiente' => $res['saldo_pendiente'] ?? $totalPresupuesto,
+                        'estado_cobranza' => $res['estado_cobranza'] ?? 'sin_cobros',
+                        'cobros'          => $res['cobros'] ?? [],
                     ]);
                 } else {
-                    $this->jsonError('Cobro no encontrado.', 404);
+                    $this->jsonError((string)($res['error'] ?? 'Cobro no encontrado.'), (int)($res['code'] ?? 404));
                 }
             }
         }

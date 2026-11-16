@@ -23,7 +23,12 @@ class Venta implements \JsonSerializable
     public const FORMA_DEBITO        = 'debito';
     public const FORMA_CREDITO       = 'credito';
     public const FORMA_MERCADOPAGO   = 'mercadopago';
+    public const FORMA_CHEQUE        = 'cheque';
     public const FORMA_OTRO          = 'otro';
+
+    public const ORIGEN_MOSTRADOR    = 'mostrador';
+    public const ORIGEN_COTIZACION   = 'cotizacion';
+    public const ORIGEN_PRESUPUESTO  = 'presupuesto';
 
     public const PAGO_PENDIENTE = 'pendiente';
     public const PAGO_PARCIAL   = 'parcial';
@@ -35,6 +40,7 @@ class Venta implements \JsonSerializable
         self::FORMA_DEBITO        => 'Débito',
         self::FORMA_CREDITO       => 'Crédito',
         self::FORMA_MERCADOPAGO   => 'Mercado Pago',
+        self::FORMA_CHEQUE        => 'Cheque',
         self::FORMA_OTRO          => 'Otro',
     ];
 
@@ -85,7 +91,16 @@ class Venta implements \JsonSerializable
         public float $subtotalNeto = 0.0,
         public string $creadoEl = '',
         public string $actualizadoEl = '',
-        public int $empresaId = 1
+        public int $empresaId = 1,
+        public float $montoCobrado = 0.0,
+        public float $saldoPendiente = 0.0,
+        public string $origenTipo = self::ORIGEN_MOSTRADOR,
+        public ?int $origenId = null,
+        public ?int $cotizacionId = null,
+        public ?int $presupuestoId = null,
+        public ?string $idempotencyKey = null,
+        /** @var array<int, VentaCobro> */
+        public array $cobros = []
     ) {
         $ahora = date('Y-m-d H:i:s');
         if ($this->fecha === '') {
@@ -107,6 +122,60 @@ class Venta implements \JsonSerializable
                 $this->ivaMonto = 0.0;
             }
         }
+
+        if ($this->montoCobrado == 0.0 && $this->saldoPendiente == 0.0 && $this->total > 0.0) {
+            if (!empty($this->cobros) && !$this->esAnulada()) {
+                $this->sincronizarEstadoFinanciero();
+            } elseif ($this->estadoPago === self::PAGO_PAGADO) {
+                $this->montoCobrado = round($this->total, 2);
+                $this->saldoPendiente = 0.0;
+            } elseif (!$this->esAnulada()) {
+                $this->saldoPendiente = round($this->total, 2);
+            }
+        }
+    }
+
+    /**
+     * Sincroniza montoCobrado, saldoPendiente y estadoPago usando aritmética exacta en centavos.
+     */
+    public function sincronizarEstadoFinanciero(?float $montoCobradoExplicito = null): void
+    {
+        $totalCents = max(0, (int)round($this->total * 100));
+
+        if (!empty($this->cobros)) {
+            $cobradoCents = 0;
+            foreach ($this->cobros as $cobro) {
+                if ($cobro->esValido()) {
+                    $cobradoCents += max(0, (int)round($cobro->importe * 100));
+                }
+            }
+        } elseif ($montoCobradoExplicito !== null) {
+            $cobradoCents = max(0, (int)round($montoCobradoExplicito * 100));
+        } else {
+            $cobradoCents = max(0, (int)round($this->montoCobrado * 100));
+        }
+
+        if ($cobradoCents > $totalCents && $totalCents > 0) {
+            $cobradoCents = $totalCents;
+        }
+
+        if ($cobradoCents <= 0) {
+            $this->montoCobrado = 0.0;
+            $this->saldoPendiente = $this->esAnulada() ? 0.0 : round($totalCents / 100, 2);
+            $this->estadoPago = ($totalCents > 0) ? self::PAGO_PENDIENTE : self::PAGO_PAGADO;
+            return;
+        }
+
+        if ($cobradoCents >= $totalCents) {
+            $this->montoCobrado = round($totalCents / 100, 2);
+            $this->saldoPendiente = 0.0;
+            $this->estadoPago = self::PAGO_PAGADO;
+            return;
+        }
+
+        $this->montoCobrado = round($cobradoCents / 100, 2);
+        $this->saldoPendiente = $this->esAnulada() ? 0.0 : round(($totalCents - $cobradoCents) / 100, 2);
+        $this->estadoPago = self::PAGO_PARCIAL;
     }
 
     public function esConfirmada(): bool
@@ -173,6 +242,14 @@ class Venta implements \JsonSerializable
             'iva_porcentaje'        => $this->ivaPorcentaje,
             'iva_monto'             => $this->ivaMonto,
             'subtotal_neto'         => $this->subtotalNeto,
+            'monto_cobrado'         => $this->montoCobrado,
+            'saldo_pendiente'       => $this->saldoPendiente,
+            'origen_tipo'           => $this->origenTipo,
+            'origen_id'             => $this->origenId,
+            'cotizacion_id'         => $this->cotizacionId,
+            'presupuesto_id'        => $this->presupuestoId,
+            'idempotency_key'       => $this->idempotencyKey,
+            'cobros'                => array_map(fn(VentaCobro $c) => $c->toArray(), $this->cobros),
             'legacy_id'             => $this->legacyId,
             'legacy_source'         => $this->legacySource,
             'creado_el'             => $this->creadoEl,
@@ -190,6 +267,17 @@ class Venta implements \JsonSerializable
             foreach ($data['items'] as $itemData) {
                 if (is_array($itemData)) {
                     $items[] = ItemVenta::fromArray($itemData);
+                }
+            }
+        }
+
+        $cobros = [];
+        if (!empty($data['cobros']) && is_array($data['cobros'])) {
+            foreach ($data['cobros'] as $cobroData) {
+                if ($cobroData instanceof VentaCobro) {
+                    $cobros[] = $cobroData;
+                } elseif (is_array($cobroData)) {
+                    $cobros[] = VentaCobro::fromArray($cobroData);
                 }
             }
         }
@@ -221,7 +309,15 @@ class Venta implements \JsonSerializable
             subtotalNeto: (float)($data['subtotal_neto'] ?? 0.0),
             creadoEl: (string)($data['creado_el'] ?? ''),
             actualizadoEl: (string)($data['actualizado_el'] ?? ''),
-            empresaId: isset($data['empresa_id']) && (int)$data['empresa_id'] > 0 ? (int)$data['empresa_id'] : \App\Core\Auth\Auth::empresaId()
+            empresaId: isset($data['empresa_id']) && (int)$data['empresa_id'] > 0 ? (int)$data['empresa_id'] : \App\Core\Auth\Auth::empresaId(),
+            montoCobrado: (float)($data['monto_cobrado'] ?? 0.0),
+            saldoPendiente: (float)($data['saldo_pendiente'] ?? 0.0),
+            origenTipo: (string)($data['origen_tipo'] ?? self::ORIGEN_MOSTRADOR),
+            origenId: isset($data['origen_id']) && $data['origen_id'] !== '' ? (int)$data['origen_id'] : null,
+            cotizacionId: isset($data['cotizacion_id']) && $data['cotizacion_id'] !== '' ? (int)$data['cotizacion_id'] : null,
+            presupuestoId: isset($data['presupuesto_id']) && $data['presupuesto_id'] !== '' ? (int)$data['presupuesto_id'] : null,
+            idempotencyKey: isset($data['idempotency_key']) && $data['idempotency_key'] !== '' ? (string)$data['idempotency_key'] : null,
+            cobros: $cobros
         );
 
         if (isset($data['legacy_id'])) {

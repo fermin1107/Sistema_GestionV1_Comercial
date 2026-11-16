@@ -10,10 +10,10 @@ function formatMoney(num) {
     if (num === null || num === undefined || num === '') return '$ 0';
     const n = typeof num === 'number' ? num : parseMoney(num);
     if (isNaN(n)) return '$ 0';
-    
+
     const isInt = Math.abs(n - Math.round(n)) < 0.001;
     const decimals = isInt ? 0 : 2;
-    
+
     return '$ ' + n.toLocaleString('es-AR', {
         minimumFractionDigits: decimals,
         maximumFractionDigits: decimals
@@ -170,13 +170,15 @@ function recalcularComponentes(tIdx) {
         }
     });
 
+    const hasBaseRows = card.querySelectorAll('#base_body_' + tIdx + ' tr.comp-row').length > 0;
+    const usaPrecioBaseDirecto = (cat !== 'abertura' || !hasBaseRows);
     const puBaseInput = document.getElementById('pu_base_' + tIdx);
     let basePU = 0;
-    if (cat !== 'abertura') {
+    if (usaPrecioBaseDirecto) {
         basePU = puBaseInput ? (parseMoney(puBaseInput.value) || 0) : 0;
     }
 
-    const totalPU = (cat === 'abertura') ? sumAccPU : (basePU + sumAccPU);
+    const totalPU = usaPrecioBaseDirecto ? (basePU + sumAccPU) : sumAccPU;
 
     const puInput = document.getElementById('pu_' + tIdx);
     const ptInput = document.getElementById('pt_' + tIdx);
@@ -217,7 +219,9 @@ function recalcularSubtotalDesdeTipologias() {
             // Cuando exista un precio manual (> 0), no reemplazarlo automáticamente por la suma de artículos.
             // Solamente se calcula desde los ítems si el subtotal está en 0 o vacío, o cuando el usuario pulse explícitamente «Sumar desde ítems».
             if (isNaN(currentSub) || currentSub <= 0) {
-                subInput.value = formatMoney(Math.ceil(sumTotal));
+                const esOrigenCotizador = (window.PresupuestoApp?.origen === 'cotizador');
+                const subFinal = esOrigenCotizador ? (Math.round(sumTotal * 100) / 100) : Math.ceil(sumTotal);
+                subInput.value = formatMoney(subFinal);
                 recalcularTotalesGlobal();
             }
         }
@@ -365,17 +369,19 @@ function sumarDesdeItems() {
 
     const subInput = document.getElementById('tot_subtotal');
     if (subInput) {
-        const subCeil = Math.ceil(sumTotal);
-        subInput.value = formatMoney(subCeil);
+        const esOrigenCotizador = (window.PresupuestoApp?.origen === 'cotizador');
+        const subCalc = esOrigenCotizador ? (Math.round(sumTotal * 100) / 100) : Math.ceil(sumTotal);
+        subInput.value = formatMoney(subCalc);
         recalcularTotalesGlobal();
-        showToast('Subtotal sustituido por la suma de ítems: ' + formatMoney(subCeil));
+        showToast('Subtotal sustituido por la suma de ítems: ' + formatMoney(subCalc));
     }
 }
 
 function recalcularTotalesGlobal() {
+    const esOrigenCotizador = (window.PresupuestoApp?.origen === 'cotizador');
     const rawSubtotal = parseMoney(document.getElementById('tot_subtotal')?.value) || 0;
-    // Criterio matemático CEIL: redondear subtotal hacia arriba al peso entero
-    const subtotal = Math.ceil(rawSubtotal);
+    // En Cotizador se preservan 2 decimales exactos; en WinProject/Manual aplica CEIL al peso entero
+    const subtotal = esOrigenCotizador ? (Math.round(rawSubtotal * 100) / 100) : Math.ceil(rawSubtotal);
     const condSelect = document.getElementById('tot_iva_condicion');
     const condIva = condSelect ? condSelect.value : 'Consumidor final';
 
@@ -404,7 +410,39 @@ function recalcularTotalesGlobal() {
     let descuentoMonto = 0;
     let total = subtotal;
 
-    if (esPlusIva) {
+    let descPorc = 0;
+    if (totDescuentoInput) {
+        const rawDesc = totDescuentoInput.value;
+        if (rawDesc !== '' && rawDesc !== null && !isNaN(Number(rawDesc))) {
+            descPorc = Math.max(0, Math.min(100, parseFloat(rawDesc)));
+        }
+    }
+
+    if (esOrigenCotizador) {
+        if (colCondicion) colCondicion.style.gridColumn = '';
+        if (colDescuento) colDescuento.style.display = '';
+        if (totDescuentoInput) totDescuentoInput.disabled = false;
+        if (rowDescuento) rowDescuento.style.display = 'flex';
+
+        descuentoMonto = (descPorc > 0) ? (Math.round(subtotal * (descPorc / 100) * 100) / 100) : 0;
+        const baseImponible = Math.max(0, Math.round((subtotal - descuentoMonto) * 100) / 100);
+
+        if (esPlusIva) {
+            if (colAlicuota) colAlicuota.style.display = '';
+            if (rowIva) rowIva.style.display = 'flex';
+            if (totAlicuotaInput) totAlicuotaInput.disabled = false;
+
+            iva = Math.round(baseImponible * alicuota * 100) / 100;
+            total = Math.round((baseImponible + iva) * 100) / 100;
+        } else {
+            if (colAlicuota) colAlicuota.style.display = 'none';
+            if (rowIva) rowIva.style.display = 'none';
+            if (totAlicuotaInput) totAlicuotaInput.disabled = true;
+
+            iva = 0;
+            total = baseImponible;
+        }
+    } else if (esPlusIva) {
         if (colAlicuota) colAlicuota.style.display = '';
         if (colDescuento) {
             colDescuento.style.display = 'none';
@@ -431,14 +469,6 @@ function recalcularTotalesGlobal() {
 
         iva = 0;
         const baseCf = Math.ceil(subtotal * 1.21);
-
-        let descPorc = 0;
-        if (totDescuentoInput) {
-            const rawDesc = totDescuentoInput.value;
-            if (rawDesc !== '' && rawDesc !== null && !isNaN(Number(rawDesc))) {
-                descPorc = Math.max(0, Math.min(100, parseFloat(rawDesc)));
-            }
-        }
 
         if (descPorc > 0) {
             descuentoMonto = Math.round(baseCf * (descPorc / 100) * 100) / 100;
@@ -611,11 +641,13 @@ function getFormData() {
             if (descEl && descEl.value !== '' && descEl.value !== null && !isNaN(Number(descEl.value))) {
                 descVal = Math.max(0, Math.min(100, parseFloat(descEl.value)));
             }
+            const esOrigenCotizador = (window.PresupuestoApp?.origen === 'cotizador');
+            const rawSub = parseMoney(document.getElementById('tot_subtotal')?.value) || 0;
             return {
-                subtotal: Math.ceil(parseMoney(document.getElementById('tot_subtotal')?.value) || 0),
+                subtotal: esOrigenCotizador ? (Math.round(rawSub * 100) / 100) : Math.ceil(rawSub),
                 iva_condicion: condVal,
                 alicuota_iva: alicVal,
-                descuento_efectivo_porcentaje: (condVal === 'Consumidor final') ? descVal : 0
+                descuento_efectivo_porcentaje: (condVal === 'Consumidor final' || esOrigenCotizador) ? descVal : 0
             };
         })(),
         condiciones: {
@@ -630,6 +662,25 @@ function getFormData() {
 }
 
 async function requestJson(url, options = {}) {
+    options = options || {};
+    options.headers = options.headers || {};
+
+    const csrfToken = window.CSRF_TOKEN
+        || window.PresupuestoApp?.csrfToken
+        || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+        || document.querySelector('input[name="_csrf_token"]')?.value
+        || '';
+
+    if (csrfToken && !options.headers['X-CSRF-TOKEN'] && !options.headers['X-CSRF-Token']) {
+        options.headers['X-CSRF-Token'] = csrfToken;
+    }
+    if (!options.headers['X-Requested-With']) {
+        options.headers['X-Requested-With'] = 'XMLHttpRequest';
+    }
+    if (!options.headers['Accept']) {
+        options.headers['Accept'] = 'application/json';
+    }
+
     let res;
     try {
         res = await fetch(url, options);
@@ -1069,6 +1120,7 @@ function cambiarCategoriaItem(cat) {
         'mosquitero': ['grp_m_tipo', 'grp_m_color', 'grp_m_medidas'],
         'vidrio': ['grp_m_tipo', 'grp_m_espesor', 'grp_m_medidas'],
         'espejo': ['grp_m_tipo', 'grp_m_espesor', 'grp_m_terminacion', 'grp_m_medidas'],
+        'mampara': ['grp_m_tipo', 'grp_m_terminacion'],
         'premarco': ['grp_m_tipo', 'grp_m_linea', 'grp_m_color', 'grp_m_medidas'],
         'accesorio': ['grp_m_descripcion'],
         'servicio': ['grp_m_descripcion']
@@ -1090,6 +1142,7 @@ function cambiarCategoriaItem(cat) {
         else if (cat === 'mosquitero') lblTipo.textContent = 'Tipo de Mosquitero *';
         else if (cat === 'vidrio') lblTipo.textContent = 'Tipo de Vidrio *';
         else if (cat === 'espejo') lblTipo.textContent = 'Tipo de Espejo / Descripción *';
+        else if (cat === 'mampara') lblTipo.textContent = 'Modelo de Mampara / Descripción *';
         else if (cat === 'premarco') lblTipo.textContent = 'Tipo de Premarco / Descripción *';
         else lblTipo.textContent = 'Tipo de Ítem *';
     }
@@ -1290,7 +1343,8 @@ function initTotalesEvents() {
             subInput.addEventListener('blur', () => {
                 const val = parseMoney(subInput.value);
                 if (!isNaN(val)) {
-                    subInput.value = formatMoney(Math.ceil(val));
+                    const esOrigenCotizador = (window.PresupuestoApp?.origen === 'cotizador');
+                    subInput.value = formatMoney(esOrigenCotizador ? (Math.round(val * 100) / 100) : Math.ceil(val));
                     recalcularTotalesGlobal();
                 }
             });
@@ -1319,10 +1373,10 @@ async function eliminarPresupuestoBorrador(id) {
             ? ELIMINAR_URL
             : (window.PresupuestoApp?.eliminarUrl || ((window.BASE_URL || '') + '/presupuestos/' + encodeURIComponent(id) + '/eliminar'));
 
-        const csrfToken = window.CSRF_TOKEN 
-            || window.PresupuestoApp?.csrfToken 
-            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
-            || document.querySelector('input[name="_csrf_token"]')?.value 
+        const csrfToken = window.CSRF_TOKEN
+            || window.PresupuestoApp?.csrfToken
+            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            || document.querySelector('input[name="_csrf_token"]')?.value
             || '';
 
         const response = await fetch(targetUrl, {
@@ -1361,10 +1415,10 @@ async function reabrirPresupuesto(id) {
             ? REABRIR_URL
             : (window.PresupuestoApp?.reabrirUrl || '/presupuestos/' + encodeURIComponent(id) + '/reabrir');
 
-        const csrfToken = window.CSRF_TOKEN 
-            || window.PresupuestoApp?.csrfToken 
-            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
-            || document.querySelector('input[name="_csrf_token"]')?.value 
+        const csrfToken = window.CSRF_TOKEN
+            || window.PresupuestoApp?.csrfToken
+            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            || document.querySelector('input[name="_csrf_token"]')?.value
             || '';
 
         const response = await fetch(targetUrl, {
@@ -1406,10 +1460,10 @@ async function anularPresupuesto(id) {
             ? ANULAR_URL
             : (window.PresupuestoApp?.anularUrl || '/presupuestos/' + encodeURIComponent(id) + '/anular');
 
-        const csrfToken = window.CSRF_TOKEN 
-            || window.PresupuestoApp?.csrfToken 
-            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') 
-            || document.querySelector('input[name="_csrf_token"]')?.value 
+        const csrfToken = window.CSRF_TOKEN
+            || window.PresupuestoApp?.csrfToken
+            || document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
+            || document.querySelector('input[name="_csrf_token"]')?.value
             || '';
 
         const response = await fetch(targetUrl, {

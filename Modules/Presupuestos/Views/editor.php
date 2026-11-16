@@ -119,6 +119,17 @@ if ($resumenValidacion['incompleto'] > 0) {
                 <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px; font-weight:500;">
                     Origen: WinProject &bull; Presupuesto N° <?= htmlspecialchars($presupuesto->legacyId, ENT_QUOTES) ?>
                 </div>
+            <?php elseif ($presupuesto->origen === 'cotizador'): ?>
+                <div style="font-size:12.5px; color:var(--text-muted); margin-top:2px; font-weight:500;">
+                    Origen: Cotizador
+                    <?php if (!empty($presupuesto->cotizacionId)): ?>
+                        &bull; <a href="<?= url('/cotizador/' . (int)$presupuesto->cotizacionId) ?>" style="color:var(--brand-primary); font-weight:700; text-decoration:none;">
+                            Cotización <?= htmlspecialchars($presupuesto->legacyId ?? ('#' . $presupuesto->cotizacionId), ENT_QUOTES) ?> ↗
+                        </a>
+                    <?php elseif (!empty($presupuesto->legacyId)): ?>
+                        &bull; Cotización <?= htmlspecialchars($presupuesto->legacyId, ENT_QUOTES) ?>
+                    <?php endif; ?>
+                </div>
             <?php endif; ?>
 
             <!-- INFORMACIÓN SECUNDARIA -->
@@ -626,6 +637,24 @@ if ($resumenValidacion['incompleto'] > 0) {
                                         </div>
                                     </div>
                                 </div>
+                            <?php elseif ($cat === 'mampara'): ?>
+                                <div style="margin-bottom:14px;">
+                                    <div style="font-size:11px; font-weight:800; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.7px; margin-bottom:8px;">Datos de la Mampara</div>
+                                    <div class="fields-grid" style="grid-template-columns: 2fr 1fr 1fr;">
+                                        <div class="field-group">
+                                            <label class="field-label"><span>Modelo / Descripción</span></label>
+                                            <input type="text" name="tipologia[<?= $idx ?>][tipo_abertura]" value="<?= htmlspecialchars((string)($t->tipoAbertura ?? $t->descripcionOriginal ?? ''), ENT_QUOTES) ?>" class="field-input" placeholder="ej. Mampara de Baño Rebatible">
+                                        </div>
+                                        <div class="field-group">
+                                            <label class="field-label"><span>Cantidad</span></label>
+                                            <input type="number" min="1" name="tipologia[<?= $idx ?>][cantidad]" id="cant_<?= $idx ?>" value="<?= (int)$t->cantidad ?>" class="field-input mono" oninput="recalcularFila(<?= $idx ?>)">
+                                        </div>
+                                        <div class="field-group">
+                                            <label class="field-label"><span>Terminación</span></label>
+                                            <input type="text" name="tipologia[<?= $idx ?>][terminacion]" value="<?= htmlspecialchars((string)($t->terminacion ?? ''), ENT_QUOTES) ?>" class="field-input" placeholder="Vidrio templado / detalle">
+                                        </div>
+                                    </div>
+                                </div>
                             <?php else: ?>
                                 <!-- ABERTURA -->
                                 <div style="margin-bottom:14px;">
@@ -884,6 +913,15 @@ if ($resumenValidacion['incompleto'] > 0) {
                             <?php endif; ?>
 
                             <!-- 4. RESUMEN ECONÓMICO -->
+                            <?php
+                            $usaPrecioBaseDirecto = ($cat !== 'abertura' || !$mostrarDesgloseAbertura);
+                            $gridResumenCols = ($usaPrecioBaseDirecto && $permiteAccesorios) ? '1fr 1fr 1fr' : '1fr 1fr';
+                            $gridResumenStyle = 'display:grid; grid-template-columns: ' . $gridResumenCols . '; gap:10px;';
+                            $puEsSoloLectura = ($cat === 'abertura' && $mostrarDesgloseAbertura) || $permiteAccesorios;
+                            $puInputClass = 'field-input mono' . ($puEsSoloLectura ? '' : ' money-editable');
+                            $puBgColor = $puEsSoloLectura ? '#f8fafc' : '#ffffff';
+                            $puInputStyle = 'height:32px; font-size:14.5px; font-weight:800; color:#0f172a; background:' . $puBgColor . '; border:1px solid #cbd5e1; border-left:2.5px solid var(--brand-primary, #d97706); border-radius:4px; padding:3px 8px; box-sizing:border-box;';
+                            ?>
                             <div style="margin-top:10px; background:#f8fafc; border:1px solid #cbd5e1; border-left:3.5px solid var(--brand-primary, #d97706); border-radius:6px; padding:7px 12px; box-shadow:0 1px 2px rgba(0,0,0,0.04);">
                                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
                                     <div style="font-size:11px; font-weight:800; color:var(--text-primary, #0f172a); text-transform:uppercase; letter-spacing:0.6px; display:flex; align-items:center; gap:5px;">
@@ -891,12 +929,12 @@ if ($resumenValidacion['incompleto'] > 0) {
                                         <span>Resumen Económico</span>
                                     </div>
                                     <span class="badge" style="background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; font-size:9.5px; font-weight:700; padding:1px 6px; border-radius:3px;">
-                                        <?= $cat === 'abertura' ? 'Vigente Calculado' : 'Precio Directo' ?>
+                                        <?= ($cat === 'abertura' && $mostrarDesgloseAbertura) ? 'Vigente Calculado' : 'Precio Directo' ?>
                                     </span>
                                 </div>
 
-                                <div style="display:grid; grid-template-columns: <?= ($cat !== 'abertura' && $permiteAccesorios) ? '1fr 1fr 1fr' : '1fr 1fr' ?>; gap:10px;">
-                                    <?php if ($cat !== 'abertura'): ?>
+                                <div style="<?= $gridResumenStyle ?>">
+                                    <?php if ($usaPrecioBaseDirecto): ?>
                                         <div class="field-group" style="margin-bottom:0;">
                                             <label class="field-label" style="font-size:10px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:2px;">
                                                 <span><?= $permiteAccesorios ? 'P. Unitario Base ($)' : 'Precio Unitario ($)' ?></span>
@@ -907,9 +945,9 @@ if ($resumenValidacion['incompleto'] > 0) {
 
                                     <div class="field-group" style="margin-bottom:0;">
                                         <label class="field-label" style="font-size:10px; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:0.4px; margin-bottom:2px;">
-                                            <span><?= ($cat !== 'abertura' && $permiteAccesorios) ? 'P. Unit. Total c/Acc. ($)' : 'Precio Unitario ($)' ?></span>
+                                            <span><?= ($usaPrecioBaseDirecto && $permiteAccesorios) ? 'P. Unit. Total c/Acc. ($)' : 'Precio Unitario ($)' ?></span>
                                         </label>
-                                        <input type="text" inputmode="decimal" name="tipologia[<?= $idx ?>][precio_unitario]" id="pu_<?= $idx ?>" value="<?= $formatMoney($t->precioUnitario ?? 0) ?>" class="field-input mono <?= ($cat === 'abertura' || $permiteAccesorios) ? '' : 'money-editable' ?>" style="height:32px; font-size:14.5px; font-weight:800; color:#0f172a; background:<?= ($cat === 'abertura' || $permiteAccesorios) ? '#f8fafc' : '#ffffff' ?>; border:1px solid #cbd5e1; border-left:2.5px solid var(--brand-primary, #d97706); border-radius:4px; padding:3px 8px; box-sizing:border-box;" placeholder="$ 0" <?= ($cat === 'abertura' || $permiteAccesorios) ? 'readonly' : 'oninput="recalcularFila(' . $idx . ')"' ?> title="Precio unitario final del ítem">
+                                        <input type="text" inputmode="decimal" name="tipologia[<?= $idx ?>][precio_unitario]" id="pu_<?= $idx ?>" value="<?= $formatMoney($t->precioUnitario ?? 0) ?>" class="<?= $puInputClass ?>" style="<?= $puInputStyle ?>" placeholder="$ 0" <?= $puEsSoloLectura ? 'readonly' : 'oninput="recalcularFila(' . $idx . ')"' ?> title="Precio unitario final del ítem">
                                     </div>
 
                                     <div class="field-group" style="margin-bottom:0;">
@@ -1009,6 +1047,22 @@ if ($resumenValidacion['incompleto'] > 0) {
                 </div>
 
                 <div class="fields-grid" style="grid-template-columns: 1fr;">
+                    <?php
+                    $esOrigenCotizador = ($presupuesto->origen === 'cotizador');
+                    $subtotalRawVal = (float)($totales['subtotal'] ?? 0);
+                    $subtotalMostrar = $esOrigenCotizador ? round($subtotalRawVal, 2) : ceil($subtotalRawVal);
+                    $condicionActual = (string)($totales['iva_condicion'] ?? 'Consumidor final');
+                    $esPlusIva = ($condicionActual === '+ IVA' || stripos($condicionActual, '+ iva') !== false || stripos($condicionActual, '+iva') !== false);
+                    $rawAlic = $totales['alicuota_iva'] ?? null;
+                    $alicuotaVal = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
+                    $descEfectivoPorc = (float)($totales['descuento_efectivo_porcentaje'] ?? 0);
+                    $descEfectivoMonto = (float)($totales['descuento_efectivo_monto'] ?? 0);
+                    $mostrarDescuento = (!$esPlusIva || $esOrigenCotizador);
+                    $colAlicuotaStyle = $esPlusIva ? '' : 'display:none;';
+                    $colDescuentoStyle = $mostrarDescuento ? '' : 'display:none;';
+                    $rowIvaStyle = 'display:' . ($esPlusIva ? 'flex' : 'none') . '; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--border-color); font-size:13px;';
+                    $rowDescuentoStyle = 'display:' . ($mostrarDescuento ? 'flex' : 'none') . '; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--border-color); font-size:13px;';
+                    ?>
                     <div class="field-group">
                         <label class="field-label">
                             <span>Subtotal Leído / Actual ($)</span>
@@ -1016,18 +1070,10 @@ if ($resumenValidacion['incompleto'] > 0) {
                                 <span class="badge badge-modified">Modificado</span>
                             <?php endif; ?>
                         </label>
-                        <input type="text" inputmode="numeric" id="tot_subtotal" value="<?= $formatMoney(ceil((float)($totales['subtotal'] ?? 0))) ?>" class="field-input mono money-editable" style="font-size:16px; font-weight:700;" oninput="recalcularTotalesGlobal()">
+                        <input type="text" inputmode="<?= $esOrigenCotizador ? 'decimal' : 'numeric' ?>" id="tot_subtotal" value="<?= $formatMoney($subtotalMostrar) ?>" class="field-input mono money-editable" style="font-size:16px; font-weight:700;" oninput="recalcularTotalesGlobal()">
                     </div>
 
                     <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px;" id="row_condicion_alicuota">
-                        <?php
-                        $condicionActual = (string)($totales['iva_condicion'] ?? 'Consumidor final');
-                        $esPlusIva = ($condicionActual === '+ IVA' || stripos($condicionActual, '+ iva') !== false || stripos($condicionActual, '+iva') !== false);
-                        $rawAlic = $totales['alicuota_iva'] ?? null;
-                        $alicuotaVal = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
-                        $descEfectivoPorc = (float)($totales['descuento_efectivo_porcentaje'] ?? 0);
-                        $descEfectivoMonto = (float)($totales['descuento_efectivo_monto'] ?? 0);
-                        ?>
                         <div class="field-group" id="col_condicion">
                             <label class="field-label">
                                 <span>CONDICIÓN</span>
@@ -1038,7 +1084,7 @@ if ($resumenValidacion['incompleto'] > 0) {
                             </select>
                         </div>
 
-                        <div class="field-group" id="col_alicuota" style="<?= $esPlusIva ? '' : 'display:none;' ?>">
+                        <div class="field-group" id="col_alicuota" style="<?= $colAlicuotaStyle ?>">
                             <label class="field-label">
                                 <span>ALÍCUOTA IVA</span>
                             </label>
@@ -1049,24 +1095,24 @@ if ($resumenValidacion['incompleto'] > 0) {
                             </select>
                         </div>
 
-                        <div class="field-group" id="col_descuento_efectivo" style="<?= !$esPlusIva ? '' : 'display:none;' ?>">
+                        <div class="field-group" id="col_descuento_efectivo" style="<?= $colDescuentoStyle ?>">
                             <label class="field-label">
-                                <span>Descuento pago en efectivo (%)</span>
+                                <span><?= $esOrigenCotizador ? 'Descuento comercial (%)' : 'Descuento pago en efectivo (%)' ?></span>
                             </label>
-                            <input type="number" step="0.5" min="0" max="100" id="tot_descuento_efectivo" value="<?= htmlspecialchars((string)$descEfectivoPorc, ENT_QUOTES) ?>" class="field-input mono" placeholder="0" oninput="recalcularTotalesGlobal()" <?= !$esPlusIva ? '' : 'disabled' ?>>
+                            <input type="number" step="0.5" min="0" max="100" id="tot_descuento_efectivo" value="<?= htmlspecialchars((string)$descEfectivoPorc, ENT_QUOTES) ?>" class="field-input mono" placeholder="0" oninput="recalcularTotalesGlobal()" <?= $mostrarDescuento ? '' : 'disabled' ?>>
                         </div>
                     </div>
 
                     <div class="field-group" style="margin-top:4px;">
-                        <div id="row_iva_calculado" style="display:<?= $esPlusIva ? 'flex' : 'none' ?>; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--border-color); font-size:13px;">
+                        <div id="row_iva_calculado" style="<?= $rowIvaStyle ?>">
                             <span style="color:var(--text-muted);">IVA CALCULADO:</span>
                             <span class="mono" id="disp_iva" style="font-weight:700; color:var(--brand-primary, #d97706);">
                                 <?= $formatMoney((float)($totales['iva_calculado'] ?? 0)) ?>
                             </span>
                         </div>
 
-                        <div id="row_descuento_calculado" style="display:<?= !$esPlusIva ? 'flex' : 'none' ?>; justify-content:space-between; align-items:center; padding:8px 0; border-top:1px solid var(--border-color); font-size:13px;">
-                            <span style="color:var(--text-muted);">DESCUENTO PAGO EN EFECTIVO:</span>
+                        <div id="row_descuento_calculado" style="<?= $rowDescuentoStyle ?>">
+                            <span style="color:var(--text-muted);"><?= $esOrigenCotizador ? 'DESCUENTO:' : 'DESCUENTO PAGO EN EFECTIVO:' ?></span>
                             <span class="mono" id="disp_descuento" style="font-weight:700; color:#10b981;">
                                 <?= $descEfectivoMonto > 0 ? ('-' . $formatMoney($descEfectivoMonto)) : '$ 0' ?>
                             </span>
@@ -1298,8 +1344,9 @@ if ($resumenValidacion['incompleto'] > 0) {
                             <select id="cobro_medio" required style="width: 100%; background: #ffffff; color: #0f172a; border: 1px solid #cbd5e1; padding: 8px 12px; border-radius: 6px; font-size: 12.5px; font-weight: 500;">
                                 <option value="transferencia">Transferencia bancaria</option>
                                 <option value="efectivo">Efectivo</option>
-                                <option value="cheque">Cheque</option>
+                                <option value="mercadopago">Mercado Pago</option>
                                 <option value="tarjeta">Tarjeta de crédito / débito</option>
+                                <option value="cheque">Cheque</option>
                                 <option value="otro">Otro medio</option>
                             </select>
                         </div>
@@ -1347,21 +1394,28 @@ if ($resumenValidacion['incompleto'] > 0) {
                             <?php else: ?>
                                 <?php foreach ($cobrosList as $c): ?>
                                     <?php
+                                        $esReversado = method_exists($c, 'esReversado') && $c->esReversado();
                                         $conBadge = match(strtolower($c->concepto)) {
                                             'anticipo' => ['bg' => '#eff6ff', 'color' => '#1d4ed8', 'border' => '#bfdbfe'],
                                             'refuerzo' => ['bg' => '#f0fdf4', 'color' => '#15803d', 'border' => '#bbf7d0'],
                                             'saldo'    => ['bg' => '#ecfdf5', 'color' => '#047857', 'border' => '#a7f3d0'],
                                             default    => ['bg' => '#f8fafc', 'color' => '#334155', 'border' => '#cbd5e1'],
                                         };
+                                        $trCobroStyle = 'border-bottom: 1px solid #f1f5f9;' . ($esReversado ? ' opacity: 0.6; background: #fef2f2;' : '');
+                                        $badgeEstadoStyle = 'background: ' . $conBadge['bg'] . '; color: ' . $conBadge['color'] . '; border: 1px solid ' . $conBadge['border'] . '; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase;';
+                                        $tdImporteStyle = 'padding: 11px 14px; text-align: right; font-family: var(--font-mono); font-weight: 700; color: ' . ($esReversado ? '#b91c1c' : '#047857') . '; font-size: 14px;' . ($esReversado ? ' text-decoration: line-through;' : '');
                                     ?>
-                                    <tr id="cobro-row-<?= htmlspecialchars($c->id, ENT_QUOTES) ?>" style="border-bottom: 1px solid #f1f5f9;">
+                                    <tr id="cobro-row-<?= htmlspecialchars($c->id, ENT_QUOTES) ?>" style="<?= $trCobroStyle ?>">
                                         <td style="padding: 11px 14px; font-family: var(--font-mono); font-weight: 600; color: #0f172a;">
                                             <?= htmlspecialchars(date('d/m/Y', strtotime($c->fecha)), ENT_QUOTES) ?>
                                         </td>
                                         <td style="padding: 11px 14px;">
-                                            <span style="background: <?= $conBadge['bg'] ?>; color: <?= $conBadge['color'] ?>; border: 1px solid <?= $conBadge['border'] ?>; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 700; text-transform: uppercase;">
+                                            <span style="<?= $badgeEstadoStyle ?>">
                                                 <?= htmlspecialchars($c->concepto, ENT_QUOTES) ?>
                                             </span>
+                                            <?php if ($esReversado): ?>
+                                                <span style="background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; padding: 2px 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; margin-left: 4px; text-transform: uppercase;">Reversado</span>
+                                            <?php endif; ?>
                                         </td>
                                         <td style="padding: 11px 14px;">
                                             <div style="color: #0f172a; font-weight: 600; font-size: 13px; text-transform: capitalize;">
@@ -1374,12 +1428,12 @@ if ($resumenValidacion['incompleto'] > 0) {
                                                 <div style="font-size: 11.5px; color: #64748b; font-style: italic; margin-top: 1px;"><?= htmlspecialchars($c->observacion, ENT_QUOTES) ?></div>
                                             <?php endif; ?>
                                         </td>
-                                        <td style="padding: 11px 14px; text-align: right; font-family: var(--font-mono); font-weight: 700; color: #047857; font-size: 14px;">
+                                        <td style="<?= $tdImporteStyle ?>">
                                             $ <?= number_format($c->importe, 2, ',', '.') ?>
                                         </td>
                                         <td style="padding: 11px 14px; text-align: center;">
-                                            <?php if (\App\Core\Auth\Auth::can('caja.movimientos.reversar') || \App\Core\Auth\Auth::can('presupuestos.anular') || \App\Core\Auth\Auth::isAdmin()): ?>
-                                            <button type="button" onclick="eliminarCobro('<?= htmlspecialchars($c->id, ENT_QUOTES) ?>')" style="background: transparent; border: none; cursor: pointer; color: #ef4444; padding: 4px 8px; border-radius: 4px; font-size: 16px; font-weight: 700; line-height: 1;" title="Eliminar este cobro">
+                                            <?php if (!$esReversado && (\App\Core\Auth\Auth::can('caja.movimientos.reversar') || \App\Core\Auth\Auth::can('presupuestos.anular') || \App\Core\Auth\Auth::isAdmin())): ?>
+                                            <button type="button" onclick="eliminarCobro('<?= htmlspecialchars($c->id, ENT_QUOTES) ?>')" style="background: transparent; border: none; cursor: pointer; color: #ef4444; padding: 4px 8px; border-radius: 4px; font-size: 16px; font-weight: 700; line-height: 1;" title="Reversar este cobro">
                                                 &times;
                                             </button>
                                             <?php endif; ?>
@@ -1511,6 +1565,7 @@ if ($resumenValidacion['incompleto'] > 0) {
                             <option value="mosquitero">Mosquitero</option>
                             <option value="vidrio">Vidrio</option>
                             <option value="espejo">Espejo</option>
+                            <option value="mampara">Mampara</option>
                             <option value="premarco">Premarco</option>
                             <option value="accesorio">Accesorio</option>
                             <option value="servicio">Servicio</option>
@@ -1649,6 +1704,7 @@ window.PresupuestoApp = {
     addItemUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=add_item')) ?>,
     isConfirmado: <?= json_encode($isConfirmado) ?>,
     isAnulado: <?= json_encode($isAnulado) ?>,
+    origen: <?= json_encode($presupuesto->origen) ?>,
     operativaCobroUrl: <?= $isConfirmado ? json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=operativa_cobro')) : 'null' ?>,
     operativaEliminarCobroUrl: <?= $isConfirmado ? json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=operativa_eliminar_cobro')) : 'null' ?>,
     saldoPendiente: <?= (float)($saldoPendiente ?? 0.0) ?>,

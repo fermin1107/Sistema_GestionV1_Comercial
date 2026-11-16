@@ -129,6 +129,13 @@ class MySqlEmpleadoRepository implements EmpleadoRepositoryInterface
         return $stmt->execute([':id' => $id]);
     }
 
+    public function contarMovimientosPorEmpleado(int $id): int
+    {
+        $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM `empleado_movimientos` WHERE `empleado_id` = :id");
+        $stmt->execute([':id' => $id]);
+        return (int)$stmt->fetchColumn();
+    }
+
     public function registrarMovimiento(EmpleadoMovimiento $movimiento): int
     {
         $stmt = $this->pdo->prepare("

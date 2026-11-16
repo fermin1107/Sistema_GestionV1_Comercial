@@ -15,6 +15,7 @@ use App\Modules\Stock\Domain\MovimientoStock;
 use App\Modules\Stock\Services\StockService;
 use App\Modules\Ventas\Domain\ItemVenta;
 use App\Modules\Ventas\Domain\Venta;
+use App\Modules\Ventas\Domain\VentaCobro;
 use App\Modules\Ventas\Repositories\MySqlVentaRepository;
 use App\Modules\Ventas\Repositories\VentaRepositoryInterface;
 
@@ -160,7 +161,8 @@ class VentaService
             : (isset($payload['cart_token']) && trim((string)$payload['cart_token']) !== '' ? trim((string)$payload['cart_token']) : null);
 
         if ($idempotencyKey !== null) {
-            $existente = $this->repository->getById($idempotencyKey);
+            $existente = $this->repository->findByIdempotencyKey($idempotencyKey, $empresaId ?? null)
+                ?? $this->repository->getById($idempotencyKey);
             if ($existente !== null) {
                 return ['success' => true, 'venta' => $existente, 'duplicado' => true];
             }
@@ -361,6 +363,120 @@ class VentaService
             $ivaMonto = 0.0;
         }
 
+        // 5b. Preparar desglose de cobros iniciales y validar montos exactos en centavos
+        $totalCents = max(0, (int)round($totalServidor * 100));
+        $cobrosSpec = [];
+        $cobradoCents = 0;
+
+        if (!empty($payload['cobros']) && is_array($payload['cobros'])) {
+            $lineaSeq = 1;
+            foreach ($payload['cobros'] as $rawCobro) {
+                if (!is_array($rawCobro)) {
+                    continue;
+                }
+                $impCents = max(0, (int)round((float)($rawCobro['importe'] ?? 0.0) * 100));
+                if ($impCents <= 0) {
+                    continue;
+                }
+
+                $medioC = strtolower(trim((string)($rawCobro['medio_pago'] ?? ($rawCobro['forma_pago'] ?? $formaPago))));
+                if (!array_key_exists($medioC, Venta::FORMAS_PAGO_VALIDAS)) {
+                    $medioC = 'otro';
+                }
+
+                $presCobroId = isset($rawCobro['presupuesto_cobro_id']) && (int)$rawCobro['presupuesto_cobro_id'] > 0
+                    ? (int)$rawCobro['presupuesto_cobro_id']
+                    : null;
+                $cajaMovIdExistente = isset($rawCobro['caja_movimiento_id']) && (int)$rawCobro['caja_movimiento_id'] > 0
+                    ? (int)$rawCobro['caja_movimiento_id']
+                    : null;
+
+                if ($presCobroId !== null) {
+                    $yaVinculado = $this->repository->findCobroByPresupuestoCobroId($presCobroId);
+                    if ($yaVinculado !== null) {
+                        return [
+                            'success' => false,
+                            'error'   => sprintf('La seña/cobro #%d del presupuesto ya fue vinculada previamente a otra venta.', $presCobroId),
+                        ];
+                    }
+                }
+
+                $conceptoDefault = ($presCobroId !== null)
+                    ? VentaCobro::CONCEPTO_SENA_PRESUPUESTO
+                    : VentaCobro::CONCEPTO_INICIAL;
+                $conceptoC = trim((string)($rawCobro['concepto'] ?? $conceptoDefault));
+                if (!array_key_exists($conceptoC, VentaCobro::CONCEPTOS_VALIDOS)) {
+                    $conceptoC = $conceptoDefault;
+                }
+
+                $cobradoCents += $impCents;
+                $cobrosSpec[] = [
+                    'linea'                => $lineaSeq++,
+                    'importe'              => round($impCents / 100, 2),
+                    'importe_cents'        => $impCents,
+                    'medio_pago'           => $medioC,
+                    'concepto'             => $conceptoC,
+                    'presupuesto_cobro_id' => $presCobroId,
+                    'caja_movimiento_id'   => $cajaMovIdExistente,
+                    'registrar_en_caja'    => ($presCobroId === null) && ($cajaMovIdExistente === null),
+                    'referencia'           => isset($rawCobro['referencia']) ? trim((string)$rawCobro['referencia']) : null,
+                    'observacion'          => isset($rawCobro['observacion']) ? trim((string)$rawCobro['observacion']) : null,
+                    'fecha'                => isset($rawCobro['fecha']) && trim((string)$rawCobro['fecha']) !== '' ? trim((string)$rawCobro['fecha']) : date('Y-m-d H:i:s'),
+                    'idempotency_key'      => isset($rawCobro['idempotency_key']) && trim((string)$rawCobro['idempotency_key']) !== '' ? trim((string)$rawCobro['idempotency_key']) : null,
+                ];
+            }
+
+            if ($cobradoCents > $totalCents && $totalCents > 0) {
+                return [
+                    'success' => false,
+                    'error'   => sprintf(
+                        'La suma de los cobros ($ %.2f) supera el total de la venta ($ %.2f).',
+                        $cobradoCents / 100,
+                        $totalCents / 100
+                    ),
+                ];
+            }
+
+            if (!empty($cobrosSpec)) {
+                $formaPago = $cobrosSpec[0]['medio_pago'];
+            }
+        } else {
+            if ($estadoPago === Venta::PAGO_PAGADO) {
+                $cobradoCents = array_key_exists('monto_cobrado', $payload)
+                    ? min($totalCents, max(0, (int)round((float)$payload['monto_cobrado'] * 100)))
+                    : $totalCents;
+            } elseif ($estadoPago === Venta::PAGO_PARCIAL) {
+                $cobradoCents = min($totalCents, max(0, (int)round((float)($payload['monto_cobrado'] ?? 0.0) * 100)));
+            } else {
+                $cobradoCents = 0;
+            }
+
+            if ($cobradoCents > 0) {
+                $cobrosSpec[] = [
+                    'linea'                => 1,
+                    'importe'              => round($cobradoCents / 100, 2),
+                    'importe_cents'        => $cobradoCents,
+                    'medio_pago'           => $formaPago,
+                    'concepto'             => ($cobradoCents < $totalCents) ? VentaCobro::CONCEPTO_PARCIAL : VentaCobro::CONCEPTO_INICIAL,
+                    'presupuesto_cobro_id' => null,
+                    'caja_movimiento_id'   => null,
+                    'registrar_en_caja'    => true,
+                    'referencia'           => null,
+                    'observacion'          => null,
+                    'fecha'                => date('Y-m-d H:i:s'),
+                    'idempotency_key'      => $idempotencyKey !== null ? ($idempotencyKey . '_c1') : null,
+                ];
+            }
+        }
+
+        $origenTipo = trim((string)($payload['origen_tipo'] ?? Venta::ORIGEN_MOSTRADOR));
+        if (!in_array($origenTipo, [Venta::ORIGEN_MOSTRADOR, Venta::ORIGEN_COTIZACION, Venta::ORIGEN_PRESUPUESTO], true)) {
+            $origenTipo = Venta::ORIGEN_MOSTRADOR;
+        }
+        $origenId = isset($payload['origen_id']) && (int)$payload['origen_id'] > 0 ? (int)$payload['origen_id'] : null;
+        $cotizacionId = isset($payload['cotizacion_id']) && (int)$payload['cotizacion_id'] > 0 ? (int)$payload['cotizacion_id'] : null;
+        $presupuestoId = isset($payload['presupuesto_id']) && (int)$payload['presupuesto_id'] > 0 ? (int)$payload['presupuesto_id'] : null;
+
         // 6. Transacción PDO coordinada e indivisible
         $pdo = null;
         $iniciarTx = false;
@@ -398,8 +514,15 @@ class VentaService
                 ivaMonto: $ivaMonto,
                 subtotalNeto: $subtotalNeto,
                 fecha: date('Y-m-d H:i:s'),
-                empresaId: $empresaId
+                empresaId: $empresaId,
+                origenTipo: $origenTipo,
+                origenId: $origenId,
+                cotizacionId: $cotizacionId,
+                presupuestoId: $presupuestoId,
+                idempotencyKey: $idempotencyKey
             );
+
+            $venta->sincronizarEstadoFinanciero(round($cobradoCents / 100, 2));
 
             if ($idempotencyKey !== null) {
                 $venta->legacySource = 'pos_cart';
@@ -434,33 +557,53 @@ class VentaService
                 }
             }
 
-            // Determinar el monto efectivamente cobrado al confirmar la venta:
-            // - Pendiente: $0.00 (no debe impactar en Caja hasta que se registre un cobro real)
-            // - Parcial: monto_cobrado acotado entre 0 y el total de la venta
-            // - Pagado: total de la venta (o monto_cobrado si se informa explícitamente, acotado al total)
-            $montoCobrado = 0.0;
-            if ($venta->estadoPago === Venta::PAGO_PAGADO) {
-                $montoCobrado = array_key_exists('monto_cobrado', $payload)
-                    ? min($venta->total, max(0.0, round((float)$payload['monto_cobrado'], 2)))
-                    : $venta->total;
-            } elseif ($venta->estadoPago === Venta::PAGO_PARCIAL) {
-                $montoCobrado = min($venta->total, max(0.0, round((float)($payload['monto_cobrado'] ?? 0.0), 2)));
-            }
+            // Registrar cobros individuales y sus ingresos en Caja sin duplicar señas ya ingresadas
+            $usuarioId = Auth::id() ? (int)Auth::id() : null;
+            $resumenItems = $this->generarResumenItemsParaCaja($venta);
+            $ventaNumericId = ctype_digit((string)$venta->id) ? (int)$venta->id : 0;
 
-            // Registrar ingreso financiero en Caja solo cuando existe un cobro efectivo > 0
-            if ($montoCobrado > 0.0) {
-                $usuarioId = Auth::id() ? (int)Auth::id() : null;
-                $resumenItems = $this->generarResumenItemsParaCaja($venta);
-                $this->cajaService->registrarIngresoVenta(
-                    ventaId: $venta->id,
-                    numeroTicket: $venta->numeroTicket,
-                    total: $montoCobrado,
-                    formaPago: $venta->formaPago,
-                    usuario: $usuario,
+            foreach ($cobrosSpec as $spec) {
+                $cajaMovId = $spec['caja_movimiento_id'];
+
+                if (!empty($spec['registrar_en_caja']) && $spec['importe'] > 0.0) {
+                    $movCaja = $this->cajaService->registrarIngresoVenta(
+                        ventaId: $venta->id,
+                        numeroTicket: $venta->numeroTicket,
+                        total: $spec['importe'],
+                        formaPago: $spec['medio_pago'],
+                        usuario: $usuario,
+                        empresaId: $empresaId,
+                        usuarioId: $usuarioId,
+                        resumenItems: $resumenItems,
+                        lineaOrigen: (int)$spec['linea']
+                    );
+                    if ($movCaja !== null && $movCaja->id > 0) {
+                        $cajaMovId = $movCaja->id;
+                    }
+                }
+
+                $cobroEntity = new VentaCobro(
                     empresaId: $empresaId,
+                    ventaId: $ventaNumericId,
+                    linea: (int)$spec['linea'],
+                    presupuestoCobroId: $spec['presupuesto_cobro_id'],
+                    cajaMovimientoId: $cajaMovId,
+                    concepto: $spec['concepto'],
+                    importe: $spec['importe'],
+                    medioPago: $spec['medio_pago'],
+                    fecha: $spec['fecha'],
+                    referencia: $spec['referencia'],
+                    observacion: $spec['observacion'],
+                    estado: VentaCobro::ESTADO_VALIDO,
+                    idempotencyKey: $spec['idempotency_key'],
                     usuarioId: $usuarioId,
-                    resumenItems: $resumenItems
+                    usuario: $usuario
                 );
+
+                if ($ventaNumericId > 0) {
+                    $cobroEntity = $this->repository->saveCobro($cobroEntity);
+                }
+                $venta->cobros[] = $cobroEntity;
             }
 
             if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
@@ -477,8 +620,13 @@ class VentaService
             error_log('[Ventas] Error al confirmar venta: ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
 
             $rawMsg = $e->getMessage();
-            if ($idempotencyKey !== null && (str_contains($rawMsg, 'uq_ventas_legacy') || (str_contains($rawMsg, '1062') && str_contains($rawMsg, 'legacy')))) {
-                $existente = $this->repository->getById($idempotencyKey);
+            if ($idempotencyKey !== null && (
+                str_contains($rawMsg, 'uq_ventas_idempotency')
+                || str_contains($rawMsg, 'uq_ventas_legacy')
+                || (str_contains($rawMsg, '1062') && (str_contains($rawMsg, 'idempotency') || str_contains($rawMsg, 'legacy')))
+            )) {
+                $existente = $this->repository->findByIdempotencyKey($idempotencyKey, $empresaId ?? null)
+                    ?? $this->repository->getById($idempotencyKey);
                 if ($existente !== null) {
                     return ['success' => true, 'venta' => $existente, 'duplicado' => true];
                 }
@@ -575,11 +723,44 @@ class VentaService
                 }
             }
 
-            // Reintegro financiero compensatorio en Caja (EGRESO sin borrar original),
-            // solo si la venta no estaba pendiente de pago
-            if ($venta->estadoPago !== Venta::PAGO_PENDIENTE) {
-                $empresaId = $empresaId ?? (Auth::empresaId() ?: 1);
-                $usuarioId = Auth::id() ? (int)Auth::id() : null;
+            // Reintegro financiero compensatorio en Caja (EGRESO sin borrar original)
+            $empresaId = $empresaId ?? ($venta->empresaId > 0 ? $venta->empresaId : (Auth::empresaId() ?: 1));
+            $usuarioId = Auth::id() ? (int)Auth::id() : null;
+
+            if (!empty($venta->cobros)) {
+                foreach ($venta->cobros as $cobro) {
+                    if (!$cobro->esValido()) {
+                        continue;
+                    }
+
+                    $reversoId = null;
+                    if ($cobro->presupuestoCobroId === null) {
+                        $movReverso = $this->cajaService->registrarEgresoAnulacionVenta(
+                            ventaId: $venta->id,
+                            numeroTicket: $venta->numeroTicket,
+                            total: $cobro->importe,
+                            usuario: $usuario,
+                            empresaId: $empresaId,
+                            usuarioId: $usuarioId,
+                            motivo: $cleanMotivo,
+                            lineaOrigen: $cobro->linea
+                        );
+                        $reversoId = $movReverso?->id;
+                    }
+
+                    if ($cobro->id > 0) {
+                        $this->repository->anularCobro($cobro->id, $usuario, $cleanMotivo, $reversoId);
+                    }
+                    $cobro->estado = VentaCobro::ESTADO_ANULADO;
+                    $cobro->cajaMovimientoReversoId = $reversoId;
+                    $cobro->anuladoEl = date('Y-m-d H:i:s');
+                    $cobro->anuladoPor = $usuario;
+                    $cobro->motivoAnulacion = $cleanMotivo;
+                }
+
+                $venta->sincronizarEstadoFinanciero();
+                $this->repository->save($venta);
+            } elseif ($venta->estadoPago !== Venta::PAGO_PENDIENTE) {
                 $this->cajaService->registrarEgresoAnulacionVenta(
                     ventaId: $venta->id,
                     numeroTicket: $venta->numeroTicket,
@@ -587,8 +768,18 @@ class VentaService
                     usuario: $usuario,
                     empresaId: $empresaId,
                     usuarioId: $usuarioId,
-                    motivo: $cleanMotivo
+                    motivo: $cleanMotivo,
+                    lineaOrigen: 1
                 );
+                $venta->montoCobrado = 0.0;
+                $venta->saldoPendiente = 0.0;
+                if ($venta->total > 0.0) {
+                    $venta->estadoPago = Venta::PAGO_PENDIENTE;
+                }
+                $this->repository->save($venta);
+            } else {
+                $venta->saldoPendiente = 0.0;
+                $this->repository->save($venta);
             }
 
             if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
@@ -600,6 +791,154 @@ class VentaService
             if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            return ['success' => false, 'error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Registra un cobro parcial o cancelación de saldo sobre una venta confirmada existente.
+     * Garantiza precisión exacta en centavos, idempotencia por clave y asiento en Caja en la misma transacción.
+     *
+     * @param array<string, mixed> $payload
+     * @return array{success: bool, venta?: Venta, cobro?: VentaCobro, duplicado?: bool, error?: string}
+     */
+    public function registrarCobro(string $ventaId, array $payload, string $usuario = 'sistema'): array
+    {
+        $importeCents = max(0, (int)round((float)($payload['importe'] ?? 0.0) * 100));
+        if ($importeCents <= 0) {
+            return ['success' => false, 'error' => 'El importe del cobro debe ser mayor a cero.'];
+        }
+
+        $medioPago = strtolower(trim((string)($payload['medio_pago'] ?? ($payload['forma_pago'] ?? Venta::FORMA_EFECTIVO))));
+        if (!array_key_exists($medioPago, Venta::FORMAS_PAGO_VALIDAS)) {
+            $medioPago = Venta::FORMA_EFECTIVO;
+        }
+
+        $idemKey = isset($payload['idempotency_key']) && trim((string)$payload['idempotency_key']) !== ''
+            ? trim((string)$payload['idempotency_key'])
+            : null;
+
+        $pdo = null;
+        $iniciarTx = false;
+        try {
+            $pdo = Connection::getPdo();
+            if (!$pdo->inTransaction()) {
+                $pdo->beginTransaction();
+                $iniciarTx = true;
+            }
+        } catch (\Throwable) {}
+
+        try {
+            $venta = $this->repository->getById($ventaId);
+            if ($venta === null) {
+                throw new \RuntimeException('Venta no encontrada.');
+            }
+            if ($venta->esAnulada()) {
+                throw new \RuntimeException('No se puede registrar un cobro sobre una venta anulada.');
+            }
+
+            $ventaNumericId = ctype_digit((string)$venta->id) ? (int)$venta->id : 0;
+
+            if ($idemKey !== null && $ventaNumericId > 0) {
+                $cobroExistente = $this->repository->findCobroByIdempotencyKey($ventaNumericId, $idemKey);
+                if ($cobroExistente !== null) {
+                    if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
+                        $pdo->commit();
+                    }
+                    return ['success' => true, 'venta' => $venta, 'cobro' => $cobroExistente, 'duplicado' => true];
+                }
+            }
+
+            // Recalcular saldo actual de forma autoritativa
+            if (!empty($venta->cobros)) {
+                $venta->sincronizarEstadoFinanciero();
+            }
+            $saldoCents = max(0, (int)round($venta->saldoPendiente * 100));
+            if ($saldoCents <= 0) {
+                throw new \RuntimeException('La venta ya se encuentra totalmente pagada (sin saldo pendiente).');
+            }
+            if ($importeCents > $saldoCents) {
+                throw new \RuntimeException(sprintf(
+                    'El importe ingresado ($ %.2f) supera el saldo pendiente ($ %.2f).',
+                    $importeCents / 100,
+                    $saldoCents / 100
+                ));
+            }
+
+            $importeFloat = round($importeCents / 100, 2);
+            $empresaId = $venta->empresaId > 0 ? $venta->empresaId : (Auth::empresaId() ?: 1);
+            $usuarioId = Auth::id() ? (int)Auth::id() : null;
+
+            $linea = $ventaNumericId > 0
+                ? $this->repository->getNextLineaCobro($ventaNumericId)
+                : (count($venta->cobros) + 1);
+
+            $resumenItems = $this->generarResumenItemsParaCaja($venta);
+            $movCaja = $this->cajaService->registrarIngresoVenta(
+                ventaId: $venta->id,
+                numeroTicket: $venta->numeroTicket,
+                total: $importeFloat,
+                formaPago: $medioPago,
+                usuario: $usuario,
+                empresaId: $empresaId,
+                usuarioId: $usuarioId,
+                resumenItems: $resumenItems,
+                lineaOrigen: $linea
+            );
+
+            $conceptoDefault = ($importeCents === $saldoCents) ? VentaCobro::CONCEPTO_SALDO : VentaCobro::CONCEPTO_PARCIAL;
+            $concepto = trim((string)($payload['concepto'] ?? $conceptoDefault));
+            if (!array_key_exists($concepto, VentaCobro::CONCEPTOS_VALIDOS)) {
+                $concepto = $conceptoDefault;
+            }
+
+            $cobro = new VentaCobro(
+                empresaId: $empresaId,
+                ventaId: $ventaNumericId,
+                linea: $linea,
+                cajaMovimientoId: $movCaja?->id,
+                concepto: $concepto,
+                importe: $importeFloat,
+                medioPago: $medioPago,
+                fecha: isset($payload['fecha']) && trim((string)$payload['fecha']) !== '' ? trim((string)$payload['fecha']) : date('Y-m-d H:i:s'),
+                referencia: isset($payload['referencia']) ? trim((string)$payload['referencia']) : null,
+                observacion: isset($payload['observacion']) ? trim((string)$payload['observacion']) : null,
+                estado: VentaCobro::ESTADO_VALIDO,
+                idempotencyKey: $idemKey,
+                usuarioId: $usuarioId,
+                usuario: $usuario
+            );
+
+            if ($ventaNumericId > 0) {
+                $cobro = $this->repository->saveCobro($cobro);
+            }
+
+            $venta->cobros[] = $cobro;
+            $venta->sincronizarEstadoFinanciero();
+            $venta->actualizadoEl = date('Y-m-d H:i:s');
+            $this->repository->save($venta);
+
+            if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
+                $pdo->commit();
+            }
+
+            return ['success' => true, 'venta' => $venta, 'cobro' => $cobro];
+        } catch (\Throwable $e) {
+            if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+
+            if ($idemKey !== null && isset($ventaNumericId) && $ventaNumericId > 0) {
+                $msg = $e->getMessage();
+                if (str_contains($msg, 'uq_vc_idempotency') || (str_contains($msg, '1062') && str_contains($msg, 'idempotency'))) {
+                    $cobroExistente = $this->repository->findCobroByIdempotencyKey($ventaNumericId, $idemKey);
+                    $ventaRecargada = $this->repository->getById($ventaId);
+                    if ($cobroExistente !== null && $ventaRecargada !== null) {
+                        return ['success' => true, 'venta' => $ventaRecargada, 'cobro' => $cobroExistente, 'duplicado' => true];
+                    }
+                }
+            }
+
             return ['success' => false, 'error' => $e->getMessage()];
         }
     }

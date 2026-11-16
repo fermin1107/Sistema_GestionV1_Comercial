@@ -47,7 +47,10 @@ class Presupuesto implements JsonSerializable
         public ?string $anuladoEn = null,
         public ?string $anuladoPor = null,
         public ?string $legacySource = null,
-        public ?string $legacyId = null
+        public ?string $legacyId = null,
+        public ?int $cotizacionId = null,
+        public ?int $ventaId = null,
+        public ?string $convertidoEl = null
     ) {
         if ($this->clienteId !== null && !isset($this->cliente['id'])) {
             $this->cliente['id'] = $this->clienteId;
@@ -83,7 +86,8 @@ class Presupuesto implements JsonSerializable
             if (($tipologia->precioUnitarioOriginal !== null && $tipologia->precioUnitarioOriginal > 0)
                 || ($tipologia->precioTotalOriginal !== null && $tipologia->precioTotalOriginal > 0)
                 || ($tipologia->precioUnitario !== null && $tipologia->precioUnitario > 0)
-                || ($tipologia->precioTotal !== null && $tipologia->precioTotal > 0)) {
+                || ($tipologia->precioTotal !== null && $tipologia->precioTotal > 0)
+            ) {
                 return true;
             }
             foreach ($tipologia->componentesOriginales as $comp) {
@@ -117,7 +121,8 @@ class Presupuesto implements JsonSerializable
             }
         }
 
-        $subtotal = isset($this->totales['subtotal']) ? (float)ceil((float)$this->totales['subtotal']) : 0.0;
+        $subtotalRaw = isset($this->totales['subtotal']) ? (float)$this->totales['subtotal'] : 0.0;
+        $subtotal = $this->origen === 'cotizador' ? round($subtotalRaw, 2) : (float)ceil($subtotalRaw);
         $ivaCond = $this->totales['iva_condicion'] ?? 'Consumidor final';
         $rawAlic = $this->totales['alicuota_iva'] ?? null;
         $alicuota = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
@@ -187,7 +192,8 @@ class Presupuesto implements JsonSerializable
             $this->fechaNormalizada = $fec;
         }
 
-        $sub = (float)ceil((float)($this->campo('subtotal')->getActual() ?? 0));
+        $subRaw = (float)($this->campo('subtotal')->getActual() ?? 0);
+        $sub = $this->origen === 'cotizador' ? round($subRaw, 2) : (float)ceil($subRaw);
         $condIva = (string)($this->campo('iva_condicion')->getActual() ?? 'Consumidor final');
         $rawAlic = $this->campo('alicuota_iva')->getActual() ?? ($this->totales['alicuota_iva'] ?? null);
         $ali = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
@@ -218,6 +224,70 @@ class Presupuesto implements JsonSerializable
         }
         if ($subtotalActual <= 0.0 && isset($this->totales['subtotal'])) {
             $subtotalActual = (float)$this->totales['subtotal'];
+        }
+
+        // Presupuestos originados en Cotizador conservan importes exactos en 2 decimales (sin ceil() ni +21% extra sobre Consumidor final)
+        if ($this->origen === 'cotizador') {
+            $subtotalCot = 0.0;
+            if ($subtotalActual > 0.0) {
+                $subtotalCot = round($subtotalActual, 2);
+            } else {
+                $sumTips = 0.0;
+                foreach ($this->tipologias as $tipologia) {
+                    if (!$tipologia->isEliminado() && $tipologia->precioTotal !== null && $tipologia->precioTotal > 0) {
+                        $sumTips += (float)$tipologia->precioTotal;
+                    }
+                }
+                if ($sumTips > 0.0) {
+                    $subtotalCot = round($sumTips, 2);
+                } elseif (isset($this->totales['subtotal'])) {
+                    $subtotalCot = round((float)$this->totales['subtotal'], 2);
+                }
+            }
+
+            $this->totales['subtotal'] = $subtotalCot;
+            if (isset($this->camposEditables['subtotal'])) {
+                $this->camposEditables['subtotal']->setActual($subtotalCot);
+            }
+
+            $rawAlic = $this->totales['alicuota_iva'] ?? null;
+            $alicuota = ($rawAlic !== null && $rawAlic !== '' && is_numeric($rawAlic)) ? (float)$rawAlic : 0.21;
+            $ivaCondicion = (string)($this->totales['iva_condicion'] ?? 'Consumidor final');
+            $esPlusIva = ($ivaCondicion === '+ IVA' || stripos($ivaCondicion, '+ iva') !== false || stripos($ivaCondicion, '+iva') !== false);
+
+            $rawDescPorc = $this->campo('descuento_efectivo_porcentaje')?->getActual() ?? ($this->totales['descuento_efectivo_porcentaje'] ?? 0.0);
+            $descuentoPorc = is_numeric($rawDescPorc) ? max(0.0, min(100.0, (float)$rawDescPorc)) : 0.0;
+            $descCampoModificado = isset($this->camposEditables['descuento_efectivo_porcentaje']) && $this->camposEditables['descuento_efectivo_porcentaje']->isModificado();
+            $subNoModificado = !isset($this->camposEditables['subtotal']) || !$this->camposEditables['subtotal']->isModificado();
+            if ($descuentoPorc > 0.0) {
+                $descuentoMonto = round($subtotalCot * ($descuentoPorc / 100.0), 2);
+            } elseif (!$descCampoModificado && $subNoModificado && isset($this->totales['descuento_efectivo_monto']) && (float)$this->totales['descuento_efectivo_monto'] > 0.0) {
+                $descuentoMonto = round((float)$this->totales['descuento_efectivo_monto'], 2);
+            } else {
+                $descuentoMonto = 0.0;
+            }
+
+            $baseImponible = max(0.0, round($subtotalCot - $descuentoMonto, 2));
+            if ($esPlusIva) {
+                $iva = round($baseImponible * $alicuota, 2);
+                $total = round($baseImponible + $iva, 2);
+            } else {
+                $iva = 0.0;
+                $total = $baseImponible;
+            }
+
+            $this->totales['base_imponible'] = $baseImponible;
+            $this->totales['iva_calculado'] = $iva;
+            $this->totales['descuento_efectivo_porcentaje'] = $descuentoPorc;
+            $this->totales['descuento_efectivo_monto'] = $descuentoMonto;
+            $this->totales['total_calculado'] = $total;
+            if (!isset($this->totales['simbolo'])) {
+                $this->totales['simbolo'] = '$';
+            }
+            if (!isset($this->totales['moneda'])) {
+                $this->totales['moneda'] = 'ARS';
+            }
+            return;
         }
 
         if ($subtotalActual > 0.0) {
@@ -369,7 +439,7 @@ class Presupuesto implements JsonSerializable
      */
     public function getTipologiasActivas(): array
     {
-        return array_filter($this->tipologias, fn (Tipologia $t): bool => !$t->eliminado);
+        return array_filter($this->tipologias, fn(Tipologia $t): bool => !$t->eliminado);
     }
 
     /**
@@ -377,7 +447,7 @@ class Presupuesto implements JsonSerializable
      */
     public function getTipologiasEliminadas(): array
     {
-        return array_filter($this->tipologias, fn (Tipologia $t): bool => $t->eliminado);
+        return array_filter($this->tipologias, fn(Tipologia $t): bool => $t->eliminado);
     }
 
     public function contarTipologiasActivas(): int
@@ -576,7 +646,12 @@ class Presupuesto implements JsonSerializable
             mail: $mail,
             anulado: !empty($data['anulado']),
             anuladoEn: $data['anulado_en'] ?? ($data['anuladoEn'] ?? null),
-            anuladoPor: $data['anulado_por'] ?? ($data['anuladoPor'] ?? null)
+            anuladoPor: $data['anulado_por'] ?? ($data['anuladoPor'] ?? null),
+            legacySource: $data['legacy_source'] ?? null,
+            legacyId: $data['legacy_id'] ?? null,
+            cotizacionId: isset($data['cotizacion_id']) && $data['cotizacion_id'] !== '' ? (int)$data['cotizacion_id'] : null,
+            ventaId: isset($data['venta_id']) && $data['venta_id'] !== '' ? (int)$data['venta_id'] : null,
+            convertidoEl: $data['convertido_el'] ?? null
         );
     }
 
@@ -597,6 +672,9 @@ class Presupuesto implements JsonSerializable
             'origen' => $this->origen,
             'legacy_source' => $this->legacySource,
             'legacy_id' => $this->legacyId,
+            'cotizacion_id' => $this->cotizacionId,
+            'venta_id' => $this->ventaId,
+            'convertido_el' => $this->convertidoEl,
             'cliente_id' => $this->clienteId,
             'fecha' => [
                 'original' => $this->fechaOriginal,
@@ -605,7 +683,7 @@ class Presupuesto implements JsonSerializable
             'cliente' => $this->cliente,
             'obra' => $this->obra,
             'emisor' => $this->emisor,
-            'tipologias' => array_map(fn (Tipologia $t) => $t->toArray(), $this->tipologias),
+            'tipologias' => array_map(fn(Tipologia $t) => $t->toArray(), $this->tipologias),
             'totales' => $this->totales,
             'condiciones' => $this->condiciones?->toArray(),
             'provenance' => $this->provenance,
