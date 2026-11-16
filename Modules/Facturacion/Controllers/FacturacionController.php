@@ -32,6 +32,7 @@ class FacturacionController
      */
     public function index(): void
     {
+        Auth::requirePermission('facturacion.ver');
         $tab = isset($_GET['tab']) && is_string($_GET['tab']) ? trim($_GET['tab']) : 'pendientes';
         if (!in_array($tab, ['pendientes', 'facturados', 'todos'], true)) {
             $tab = 'pendientes';
@@ -71,6 +72,7 @@ class FacturacionController
      */
     public function detalle(string $presupuestoId): void
     {
+        Auth::requirePermission('facturacion.ver');
         $detalle = $this->service->obtenerDetalle($presupuestoId);
         if ($detalle === null) {
             $this->renderNotFound($presupuestoId);
@@ -138,6 +140,7 @@ class FacturacionController
      */
     public function servirArchivo(string $presupuestoId): void
     {
+        Auth::requirePermission('facturacion.ver');
         $info = $this->service->obtenerRutaArchivoSegura($presupuestoId);
         if ($info === null) {
             http_response_code(404);

@@ -68,6 +68,7 @@ declare(strict_types=1);
 </div>
 
 <form id="formGenerarEtiquetas" method="POST" action="<?= url('/etiquetas/imprimir') ?>" target="_blank">
+    <?= \App\Core\Security\Csrf::field() ?>
     <input type="hidden" name="presupuesto_numero" value="<?= htmlspecialchars($presupuesto->numero, ENT_QUOTES) ?>">
 
     <!-- 2. TABLA DE SELECCIÓN DE ABERTURAS -->

@@ -103,12 +103,13 @@ try {
     $moduleLoader = new ModuleLoader();
     $moduleLoader->registerRoutes($router);
 
-    // Protección Global: Toda ruta operativa exige usuario autenticado (salvo /login, /logout, /instalar y assets)
+    // Protección Global: Toda ruta operativa exige usuario autenticado (salvo /login, /logout, /instalar, assets y vista pública por token del cotizador)
     $isPublic = ($path === '/login' ||
                  $path === '/logout' ||
                  $path === '/instalar' ||
                  str_starts_with($path, '/assets/') ||
-                 str_starts_with($path, '/module-assets/'));
+                 str_starts_with($path, '/module-assets/') ||
+                 preg_match('#^/cotizador/publico/[A-Za-z0-9_\-]+(?:/pdf)?$#', $path) === 1);
 
     if (!$isPublic) {
         Auth::requireLogin();

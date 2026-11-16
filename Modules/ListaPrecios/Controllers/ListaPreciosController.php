@@ -38,6 +38,7 @@ class ListaPreciosController
      */
     public function index(): void
     {
+        Auth::requirePermission('articulos.ver');
         $busqueda = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
         $filtroProveedor = isset($_GET['proveedor']) && is_string($_GET['proveedor']) ? trim($_GET['proveedor']) : '';
         $filtroCategoria = isset($_GET['categoria']) && is_string($_GET['categoria']) ? trim($_GET['categoria']) : '';
@@ -79,6 +80,7 @@ class ListaPreciosController
      */
     public function detalle(string $id): void
     {
+        Auth::requirePermission('articulos.ver');
         $articulo = $this->service->obtenerPorId($id);
         if ($articulo === null) {
             $this->renderNotFound($id);
@@ -101,17 +103,17 @@ class ListaPreciosController
     {
         Csrf::validateRequest();
 
-        if (!Auth::isAdmin()) {
+        if (!Auth::isAdmin() && !Auth::can('precios.modificar')) {
             if ($this->esperaJson()) {
                 header('Content-Type: application/json; charset=utf-8');
                 http_response_code(403);
                 echo json_encode([
                     'ok'      => false,
-                    'mensaje' => 'Acceso denegado: solo administradores pueden modificar precios desde este módulo.',
+                    'mensaje' => 'Acceso denegado: no tiene permisos para modificar precios desde este módulo.',
                 ], JSON_UNESCAPED_UNICODE);
                 exit;
             }
-            $_SESSION['flash_precios_error'] = 'Acceso denegado: solo administradores pueden modificar precios desde este módulo.';
+            $_SESSION['flash_precios_error'] = 'Acceso denegado: no tiene permisos para modificar precios desde este módulo.';
             redirect('/precios');
         }
 
@@ -281,6 +283,7 @@ class ListaPreciosController
      */
     public function buscarApi(): void
     {
+        Auth::requirePermission('articulos.ver');
         $termino = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
         $tipoCliente = isset($_GET['tipo_cliente']) && is_string($_GET['tipo_cliente'])
             ? trim($_GET['tipo_cliente'])
@@ -399,6 +402,7 @@ class ListaPreciosController
      */
     public function exportarCsv(): void
     {
+        Auth::requirePermission('articulos.ver');
         $busqueda = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : null;
         $proveedor = isset($_GET['proveedor']) && is_string($_GET['proveedor']) ? trim($_GET['proveedor']) : null;
         $categoria = isset($_GET['categoria']) && is_string($_GET['categoria']) ? trim($_GET['categoria']) : null;

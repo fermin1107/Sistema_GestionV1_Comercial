@@ -434,19 +434,34 @@ class VentaService
                 }
             }
 
-            // Registrar ingreso financiero en Caja dentro de la misma transacción PDO indivisible
-            $usuarioId = Auth::id() ? (int)Auth::id() : null;
-            $resumenItems = $this->generarResumenItemsParaCaja($venta);
-            $this->cajaService->registrarIngresoVenta(
-                ventaId: $venta->id,
-                numeroTicket: $venta->numeroTicket,
-                total: $venta->total,
-                formaPago: $venta->formaPago,
-                usuario: $usuario,
-                empresaId: $empresaId,
-                usuarioId: $usuarioId,
-                resumenItems: $resumenItems
-            );
+            // Determinar el monto efectivamente cobrado al confirmar la venta:
+            // - Pendiente: $0.00 (no debe impactar en Caja hasta que se registre un cobro real)
+            // - Parcial: monto_cobrado acotado entre 0 y el total de la venta
+            // - Pagado: total de la venta (o monto_cobrado si se informa explícitamente, acotado al total)
+            $montoCobrado = 0.0;
+            if ($venta->estadoPago === Venta::PAGO_PAGADO) {
+                $montoCobrado = array_key_exists('monto_cobrado', $payload)
+                    ? min($venta->total, max(0.0, round((float)$payload['monto_cobrado'], 2)))
+                    : $venta->total;
+            } elseif ($venta->estadoPago === Venta::PAGO_PARCIAL) {
+                $montoCobrado = min($venta->total, max(0.0, round((float)($payload['monto_cobrado'] ?? 0.0), 2)));
+            }
+
+            // Registrar ingreso financiero en Caja solo cuando existe un cobro efectivo > 0
+            if ($montoCobrado > 0.0) {
+                $usuarioId = Auth::id() ? (int)Auth::id() : null;
+                $resumenItems = $this->generarResumenItemsParaCaja($venta);
+                $this->cajaService->registrarIngresoVenta(
+                    ventaId: $venta->id,
+                    numeroTicket: $venta->numeroTicket,
+                    total: $montoCobrado,
+                    formaPago: $venta->formaPago,
+                    usuario: $usuario,
+                    empresaId: $empresaId,
+                    usuarioId: $usuarioId,
+                    resumenItems: $resumenItems
+                );
+            }
 
             if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
                 $pdo->commit();
@@ -560,18 +575,21 @@ class VentaService
                 }
             }
 
-            // Reintegro financiero compensatorio en Caja (EGRESO sin borrar original)
-            $empresaId = $empresaId ?? (Auth::empresaId() ?: 1);
-            $usuarioId = Auth::id() ? (int)Auth::id() : null;
-            $this->cajaService->registrarEgresoAnulacionVenta(
-                ventaId: $venta->id,
-                numeroTicket: $venta->numeroTicket,
-                total: $venta->total,
-                usuario: $usuario,
-                empresaId: $empresaId,
-                usuarioId: $usuarioId,
-                motivo: $cleanMotivo
-            );
+            // Reintegro financiero compensatorio en Caja (EGRESO sin borrar original),
+            // solo si la venta no estaba pendiente de pago
+            if ($venta->estadoPago !== Venta::PAGO_PENDIENTE) {
+                $empresaId = $empresaId ?? (Auth::empresaId() ?: 1);
+                $usuarioId = Auth::id() ? (int)Auth::id() : null;
+                $this->cajaService->registrarEgresoAnulacionVenta(
+                    ventaId: $venta->id,
+                    numeroTicket: $venta->numeroTicket,
+                    total: $venta->total,
+                    usuario: $usuario,
+                    empresaId: $empresaId,
+                    usuarioId: $usuarioId,
+                    motivo: $cleanMotivo
+                );
+            }
 
             if ($iniciarTx && $pdo !== null && $pdo->inTransaction()) {
                 $pdo->commit();

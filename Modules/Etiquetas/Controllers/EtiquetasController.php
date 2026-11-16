@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Etiquetas\Controllers;
 
+use App\Core\Auth\Auth;
+use App\Core\Security\Csrf;
 use App\Modules\Etiquetas\Domain\FormatoEtiqueta;
 use App\Modules\Etiquetas\Services\GeneradorGrillaService;
 use App\Modules\Etiquetas\Services\LectorPresupuestoService;
@@ -35,6 +37,7 @@ class EtiquetasController
      */
     public function index(): void
     {
+        Auth::requirePermission('presupuestos.ver');
         $presupuestoNumero = isset($_GET['presupuesto']) && is_string($_GET['presupuesto']) ? trim($_GET['presupuesto']) : '';
         if ($presupuestoNumero !== '') {
             $this->generar();
@@ -53,6 +56,7 @@ class EtiquetasController
      */
     public function generar(): void
     {
+        Auth::requirePermission('presupuestos.ver');
         $numeroPresupuesto = isset($_GET['presupuesto']) ? trim((string)$_GET['presupuesto']) : (isset($_GET['presupuesto_id']) ? trim((string)$_GET['presupuesto_id']) : '');
 
         if ($numeroPresupuesto === '') {
@@ -82,6 +86,10 @@ class EtiquetasController
      */
     public function imprimir(): void
     {
+        Auth::requirePermission('presupuestos.ver');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            Csrf::validateRequest();
+        }
         // Si se seleccionó explícitamente el modo rollo por formulario, delegar a imprimirRollo
         if (($_POST['modo'] ?? ($_GET['modo'] ?? '')) === 'rollo') {
             $this->imprimirRollo();
@@ -123,6 +131,10 @@ class EtiquetasController
      */
     public function imprimirRollo(): void
     {
+        Auth::requirePermission('presupuestos.ver');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            Csrf::validateRequest();
+        }
         $numero = isset($_POST['presupuesto_numero']) ? trim((string)$_POST['presupuesto_numero']) : (isset($_GET['presupuesto']) ? trim((string)$_GET['presupuesto']) : '');
         $presupuesto = $this->lectorService->obtenerPresupuesto($numero);
 

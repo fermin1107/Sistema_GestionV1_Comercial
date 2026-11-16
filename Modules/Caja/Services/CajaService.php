@@ -717,7 +717,7 @@ class CajaService
             sesionId: $targetSesionId,
             fechaHora: date('Y-m-d H:i:s'),
             tipo: CajaMovimiento::TIPO_EGRESO,
-            importe: round($total, 2),
+            importe: round(min($total, $movOriginal->importe), 2),
             detalle: $detalle,
             medioPago: $movOriginal->medioPago,
             categoriaId: $catReversoId,
