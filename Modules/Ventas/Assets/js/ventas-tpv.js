@@ -83,10 +83,10 @@ document.addEventListener('DOMContentLoaded', function () {
             const tr = document.createElement('tr');
 
             const stockBadge = item.es_manual
-                ? '<span style="font-size:11.5px; color:#64748b;">Manual</span>'
+                ? '<span class="tpv-cart-stock-manual">Manual</span>'
                 : (!item.controla_stock
-                    ? '<span style="font-size:11px; font-weight:700; color:#475569; background:#f1f5f9; padding:2px 7px; border-radius:4px; border:1px solid #e2e8f0;">Servicio</span>'
-                    : `<span style="font-weight:700; color:${item.stock_disponible <= 2 ? '#dc2626' : '#0f172a'}; font-size:12.5px;">${formatearCantidad(item.stock_disponible)} <span style="font-size:11px; font-weight:normal; color:#64748b;">disp.</span></span>`
+                    ? '<span class="tpv-cart-stock-service">Servicio</span>'
+                    : `<span class="${item.stock_disponible <= 2 ? 'tpv-cart-stock-low' : 'tpv-cart-stock-ok'}">${formatearCantidad(item.stock_disponible)} <span class="tpv-cart-stock-unit">disp.</span></span>`
                 );
 
             tr.innerHTML = `
@@ -96,9 +96,9 @@ document.addEventListener('DOMContentLoaded', function () {
                             <svg style="width:20px; height:20px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
                         </div>
                         <div>
-                            <div style="font-weight:700; color:#0f172a; font-size:13.5px;">${escapeHtml(item.descripcion)}</div>
-                            <div style="display:flex; gap:6px; font-size:11.5px; color:#64748b; margin-top:2px;">
-                                <span class="mono" style="font-weight:600; color:var(--brand-primary,#d97706);">${escapeHtml(item.codigo)}</span>
+                            <div class="tpv-cart-item-title">${escapeHtml(item.descripcion)}</div>
+                            <div class="tpv-cart-item-meta">
+                                <span class="mono tpv-cart-item-code">${escapeHtml(item.codigo)}</span>
                                 <span>&bull;</span>
                                 <span>${escapeHtml(item.categoria || 'General')}</span>
                             </div>
@@ -113,14 +113,14 @@ document.addEventListener('DOMContentLoaded', function () {
                         <button type="button" class="tpv-stepper-btn btn-inc" data-idx="${index}">+</button>
                     </div>
                 </td>
-                <td style="text-align:right; font-family:var(--font-mono); font-weight:600; color:#0f172a;">
+                <td class="tpv-cart-price">
                     ${formatearDinero(item.precio)}
                 </td>
-                <td style="text-align:right; font-family:var(--font-mono); font-weight:800; font-size:14px; color:#0f172a;">
+                <td class="tpv-cart-subtotal">
                     ${formatearDinero(item.subtotal)}
                 </td>
                 <td style="text-align:center;">
-                    <button type="button" class="btn-del" data-idx="${index}" style="background:transparent; border:none; color:#ef4444; cursor:pointer; padding:4px;" title="Quitar ítem">
+                    <button type="button" class="btn-del tpv-cart-del-btn" data-idx="${index}" title="Quitar ítem">
                         <svg style="width:16px; height:16px;" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
                     </button>
                 </td>

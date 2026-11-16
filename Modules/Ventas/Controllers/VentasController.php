@@ -264,8 +264,8 @@ class VentasController
         require $viewFile;
         $content = ob_get_clean();
 
-        $extraCss = ['/module-assets/Ventas/css/ventas.css?v=2'];
-        $extraJs = ['/module-assets/Ventas/js/ventas-tpv.js?v=3'];
+        $extraCss = ['/module-assets/Ventas/css/ventas.css?v=3'];
+        $extraJs = ['/module-assets/Ventas/js/ventas-tpv.js?v=4'];
 
         require dirname(__DIR__, 3) . '/Core/UI/Layout/app.php';
     }

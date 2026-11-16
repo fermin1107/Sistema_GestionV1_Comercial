@@ -1,78 +1,255 @@
 /**
  * MuranoV2 - Módulo Ventas (TPV Mostrador e Historial)
- * Identidad visual oficial: Tokens corporativos, estilo limpio y alta legibilidad.
+ * Identidad visual unificada con Cotizador: paneles grafito (#494949),
+ * acentos naranja Murano (#F28C00), tipografía Inter y jerarquía por sectores.
  */
 
-/* LAYOUT PRINCIPAL DEL TPV */
-.tpv-grid-container {
-    display: grid;
-    grid-template-columns: 1fr 380px;
-    gap: 22px;
-    align-items: start;
-    margin-bottom: 30px;
+/* ==========================================================================
+   1. ENCABEZADO SUPERIOR Y TOKENS DEL MOSTRADOR (.ventas-pos-container)
+   ========================================================================== */
+
+.ventas-pos-container {
+    --murano-primary-dark: #494949;
+    --murano-surface-dark-2: #3D3D3D;
+    --murano-surface-dark-3: #383838;
+    --murano-surface-dark-header: #2D2D2D;
+    --murano-orange: #F28C00;
+    --murano-orange-hover: #DF7E00;
+    --murano-surface: #FFFFFF;
+    --murano-surface-muted: #ECEFF2;
+    --murano-border: #D5D9DF;
+    --murano-text: #171C26;
+    --murano-text-secondary: #596273;
+    --murano-success: #008C61;
+    --murano-danger: #D93636;
+    --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+    padding: 10px 0 32px 0;
+    font-family: var(--font-sans);
+    color: var(--murano-text);
 }
 
-@media (max-width: 1024px) {
-    .tpv-grid-container {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* CARDS DEL TPV */
-.tpv-card {
-    background: #ffffff;
-    border: 1px solid var(--border, #e2e8f0);
-    border-radius: var(--radius-lg, 14px);
-    padding: 20px 22px;
-    box-shadow: var(--shadow-sm, 0 1px 3px rgba(0, 0, 0, 0.05));
-    margin-bottom: 20px;
-}
-
-.tpv-card-header {
+.ventas-pos-container .ventas-header-bar {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    margin-bottom: 14px;
+    align-items: center;
+    margin-bottom: 18px;
+    padding-bottom: 4px;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
-.tpv-card-title {
-    font-size: 15px;
-    font-weight: 800;
-    color: var(--text-primary, #0f172a);
-    margin: 0;
+.ventas-pos-container .ventas-header-left {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
-/* KPIS SUPERIORES */
+.ventas-pos-container .brand-block {
+    display: flex;
+    flex-direction: column;
+}
+
+.ventas-pos-container .brand-title-row {
+    display: flex;
+    align-items: baseline;
+    gap: 2px;
+}
+
+.ventas-pos-container .brand-main {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--murano-primary-dark);
+    letter-spacing: -0.5px;
+    line-height: 1.1;
+}
+
+.ventas-pos-container .brand-accent {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--murano-orange);
+    letter-spacing: -0.5px;
+}
+
+.ventas-pos-container .brand-subtitle {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--murano-text-secondary);
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    margin-top: 3px;
+}
+
+.ventas-pos-container .header-divider {
+    width: 2px;
+    height: 36px;
+    background: var(--murano-orange);
+    border-radius: 2px;
+}
+
+.ventas-pos-container .page-title-block {
+    display: flex;
+    flex-direction: column;
+}
+
+.ventas-pos-container .page-title-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.ventas-pos-container .page-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--murano-text);
+    margin: 0;
+    letter-spacing: -0.3px;
+    line-height: 1.1;
+}
+
+.ventas-pos-container .page-subtitle {
+    font-size: 12.5px;
+    color: var(--murano-text-secondary);
+    margin: 4px 0 0 0;
+}
+
+.ventas-pos-container .pill-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+.ventas-pos-container .pill-badge-orange {
+    background: rgba(242, 140, 0, 0.14);
+    color: #C97200;
+    border: 1px solid rgba(242, 140, 0, 0.35);
+}
+
+.ventas-pos-container .ventas-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.ventas-pos-container .btn,
+.ventas-pos-container .btn-primary,
+.ventas-pos-container .btn-pill-light {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    font-family: var(--font-sans);
+    white-space: nowrap;
+    text-decoration: none;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    box-sizing: border-box;
+    line-height: 1;
+}
+
+.ventas-pos-container .btn-primary {
+    background: var(--murano-orange);
+    color: #FFFFFF;
+    border: 1px solid var(--murano-orange);
+    box-shadow: 0 1px 3px rgba(242, 140, 0, 0.25);
+}
+
+.ventas-pos-container .btn-primary:hover {
+    background: var(--murano-orange-hover);
+    border-color: var(--murano-orange-hover);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgba(242, 140, 0, 0.35);
+}
+
+.ventas-pos-container .btn-pill-light {
+    background: var(--murano-surface);
+    color: var(--murano-text);
+    border: 1px solid var(--murano-border);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.ventas-pos-container .btn-pill-light:hover {
+    background: var(--murano-surface-muted);
+    color: var(--murano-text);
+    border-color: #B5BAC3;
+    transform: translateY(-1px);
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+
+.ventas-pos-container .tpv-btn-header-sm {
+    height: 30px;
+    padding: 0 11px;
+    font-size: 11.5px;
+}
+
+/* MENSAJES FLASH */
+.ventas-pos-container .ventas-flash-alert {
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ventas-pos-container .ventas-flash-success {
+    background: rgba(0, 140, 97, 0.1);
+    border: 1px solid rgba(0, 140, 97, 0.35);
+    color: #006B4A;
+}
+
+.ventas-pos-container .ventas-flash-error {
+    background: rgba(217, 54, 54, 0.1);
+    border: 1px solid rgba(217, 54, 54, 0.35);
+    color: #B91C1C;
+}
+
+/* ==========================================================================
+   2. KPIS SUPERIORES
+   ========================================================================== */
+
 .ventas-kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    margin-bottom: 24px;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
 }
 
 .ventas-kpi-card {
     background: #ffffff;
-    border: 1px solid var(--border, #e2e8f0);
-    border-radius: var(--radius-lg, 14px);
-    padding: 18px 20px;
+    border: 1px solid var(--border, #D5D9DF);
+    border-radius: 12px;
+    padding: 14px 16px;
     display: flex;
     align-items: center;
-    gap: 16px;
-    box-shadow: var(--shadow-sm);
+    gap: 14px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .ventas-kpi-card:hover {
     transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .ventas-kpi-icon {
-    width: 44px;
-    height: 44px;
+    width: 42px;
+    height: 42px;
     border-radius: 10px;
     display: flex;
     align-items: center;
@@ -81,50 +258,289 @@
 }
 
 .ventas-kpi-icon.icon-amber {
-    background: rgba(217, 119, 6, 0.1);
-    color: var(--brand-primary, #d97706);
+    background: rgba(242, 140, 0, 0.12);
+    color: #D97706;
 }
 
 .ventas-kpi-icon.icon-orange {
-    background: rgba(249, 115, 22, 0.1);
-    color: #ea580c;
+    background: rgba(242, 140, 0, 0.14);
+    color: #F28C00;
 }
 
 .ventas-kpi-icon.icon-clock {
     background: rgba(245, 158, 11, 0.14);
-    color: #d97706;
+    color: #D97706;
 }
 
 .ventas-kpi-icon.icon-danger {
-    background: rgba(239, 68, 68, 0.12);
-    color: #dc2626;
+    background: rgba(217, 54, 54, 0.12);
+    color: #D93636;
 }
 
 .ventas-kpi-label {
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.6px;
-    color: var(--text-muted, #64748b);
-    margin-bottom: 4px;
+    color: #596273;
+    margin-bottom: 3px;
+}
+
+.ventas-kpi-val-row {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
 }
 
 .ventas-kpi-val {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 800;
     line-height: 1.1;
     font-family: var(--font-mono, monospace);
-    color: var(--text-primary, #0f172a);
+    color: #171C26;
+}
+
+.ventas-kpi-val.is-warning {
+    color: #D97706;
+}
+
+.ventas-kpi-val.is-danger {
+    color: #D93636;
 }
 
 .ventas-kpi-badge {
     font-size: 11px;
     font-weight: 700;
-    color: #059669;
+    color: #008C61;
     margin-left: 6px;
 }
 
-/* BUSCADOR DE PRODUCTOS CON SCANNER */
+.ventas-kpi-sub {
+    font-size: 11px;
+    color: #7A8291;
+    margin-top: 2px;
+}
+
+/* ==========================================================================
+   3. LAYOUT PRINCIPAL DE SECTORES (ESTILO COTIZADOR)
+   ========================================================================== */
+
+.ventas-pos-container .tpv-grid-container {
+    display: grid;
+    grid-template-columns: 1.12fr 0.88fr;
+    gap: 20px;
+    align-items: start;
+    margin-bottom: 30px;
+}
+
+.ventas-pos-container .tpv-left-col {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+.ventas-pos-container .tpv-right-col {
+    position: sticky;
+    top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+}
+
+@media (max-width: 1080px) {
+    .ventas-pos-container .tpv-grid-container {
+        grid-template-columns: 1fr;
+    }
+
+    .ventas-pos-container .tpv-right-col {
+        position: static;
+    }
+}
+
+/* TARJETAS GRAFITO (#494949) CON BADGE DE SECTOR */
+.ventas-pos-container .tpv-card {
+    background: var(--murano-primary-dark);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
+    color: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+    flex-wrap: wrap;
+}
+
+.ventas-pos-container .tpv-card-header-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.ventas-pos-container .sector-badge {
+    background: var(--murano-orange);
+    color: #FFFFFF;
+    font-size: 10.5px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    box-shadow: 0 1px 3px rgba(242, 140, 0, 0.35);
+    flex-shrink: 0;
+}
+
+.ventas-pos-container .tpv-card-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #FFFFFF;
+    margin: 0;
+}
+
+/* ==========================================================================
+   4. SECTOR A: CLIENTE Y CONDICIÓN FISCAL
+   ========================================================================== */
+
+.ventas-pos-container .tpv-client-grid {
+    display: grid;
+    grid-template-columns: 1fr 170px 130px;
+    gap: 12px;
+    align-items: start;
+}
+
+@media (max-width: 680px) {
+    .ventas-pos-container .tpv-client-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.ventas-pos-container .tpv-field-rel {
+    position: relative;
+}
+
+.ventas-pos-container .tpv-label-dark {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #FFFFFF;
+    margin-bottom: 5px;
+}
+
+.ventas-pos-container .tpv-label-icon {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+.ventas-pos-container .tpv-input-icon-wrap {
+    position: relative;
+}
+
+.ventas-pos-container .tpv-input-icon-left {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #64748B;
+    pointer-events: none;
+}
+
+.ventas-pos-container .tpv-clear-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: transparent;
+    border: none;
+    color: #64748B;
+    cursor: pointer;
+    padding: 4px;
+    font-size: 16px;
+    line-height: 1;
+}
+
+.ventas-pos-container .tpv-clear-btn:hover {
+    color: #171C26;
+}
+
+.ventas-pos-container .tpv-select-dark {
+    width: 100%;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--murano-border);
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--murano-text);
+    background: #FFFFFF;
+    outline: none;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ventas-pos-container .tpv-select-dark:focus {
+    border-color: var(--murano-orange);
+    box-shadow: 0 0 0 3px rgba(242, 140, 0, 0.25);
+}
+
+.ventas-pos-container .tpv-cliente-badge-info {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: var(--murano-surface-dark-2);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 8px;
+    font-size: 12.5px;
+    color: #ECEFF2;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ventas-pos-container .tpv-cliente-badge-left {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.ventas-pos-container .tpv-cliente-badge-name {
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-cliente-badge-cuit {
+    font-size: 11.5px;
+    background: rgba(255, 255, 255, 0.12);
+    padding: 1px 7px;
+    border-radius: 4px;
+    color: #ECEFF2;
+}
+
+.ventas-pos-container .tpv-cliente-badge-cond {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--murano-orange);
+}
+
+/* ==========================================================================
+   5. SECTOR B: BUSCADOR Y CARRITO (ESTILO .items-list-container)
+   ========================================================================== */
+
 .tpv-search-box {
     position: relative;
     display: flex;
@@ -133,34 +549,41 @@
 
 .tpv-search-input {
     width: 100%;
-    height: 44px;
-    padding: 0 44px 0 42px;
-    border: 1px solid var(--border-strong, #cbd5e1);
-    border-radius: 10px;
-    font-size: 14px;
-    color: var(--text-primary, #0f172a);
-    background: #ffffff;
+    height: 42px;
+    padding: 0 42px 0 40px;
+    border: 1px solid var(--murano-border, #cbd5e1);
+    border-radius: 8px;
+    font-size: 13.5px;
+    color: #171C26;
+    background: #FFFFFF;
     outline: none;
     box-sizing: border-box;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.tpv-search-input.tpv-input-compact {
+    height: 38px;
+    padding-left: 34px;
+    padding-right: 30px;
+    font-size: 13px;
+}
+
 .tpv-search-input:focus {
-    border-color: var(--brand-primary, #d97706);
-    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
+    border-color: #F28C00;
+    box-shadow: 0 0 0 3px rgba(242, 140, 0, 0.25);
 }
 
 .tpv-search-icon-left {
     position: absolute;
-    left: 14px;
-    color: #94a3b8;
+    left: 13px;
+    color: #64748B;
     pointer-events: none;
 }
 
 .tpv-search-icon-right {
     position: absolute;
-    right: 14px;
-    color: #94a3b8;
+    right: 13px;
+    color: #64748B;
     pointer-events: none;
 }
 
@@ -171,9 +594,9 @@
     left: 0;
     width: 100%;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+    border: 1px solid #D5D9DF;
+    border-radius: 8px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
     max-height: 320px;
     overflow-y: auto;
     z-index: 9999;
@@ -181,12 +604,13 @@
 }
 
 .tpv-dropdown-item {
-    padding: 12px 16px;
-    border-bottom: 1px solid #f1f5f9;
+    padding: 11px 14px;
+    border-bottom: 1px solid #ECEFF2;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 10px;
     transition: background 0.15s ease;
 }
 
@@ -195,62 +619,176 @@
 }
 
 .tpv-dropdown-item:hover {
-    background: #f8fafc;
+    background: #F5F6F8;
 }
 
-/* TABLA DE CARRITO */
-.tpv-cart-table {
+/* TABLA DE CARRITO OSCURA */
+.ventas-pos-container .tpv-items-list-container {
+    max-height: 410px;
+    overflow: auto;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    margin-top: 14px;
+    background: var(--murano-surface-dark-3);
+}
+
+.ventas-pos-container .tpv-cart-table {
     width: 100%;
     border-collapse: collapse;
-    margin-top: 14px;
 }
 
-.tpv-cart-table th {
-    background: #f8fafc;
-    color: #64748b;
+.ventas-pos-container .tpv-cart-table th {
+    background: var(--murano-surface-dark-header);
+    color: #ECEFF2;
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.6px;
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
+    letter-spacing: 0.5px;
+    padding: 10px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    text-align: left;
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
-.tpv-cart-table td {
-    padding: 12px 14px;
-    border-bottom: 1px solid var(--border, #e2e8f0);
+.ventas-pos-container .tpv-cart-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     vertical-align: middle;
+    color: #FFFFFF;
+    font-size: 13px;
 }
 
-.tpv-item-thumb {
-    width: 44px;
-    height: 44px;
-    background: #f1f5f9;
-    border: 1px solid #e2e8f0;
+.ventas-pos-container .tpv-cart-empty-cell {
+    text-align: center;
+    padding: 38px 14px !important;
+    color: #D5D9DF !important;
+}
+
+.ventas-pos-container .tpv-cart-empty-cell svg {
+    margin: 0 auto 8px auto;
+    opacity: 0.65;
+    display: block;
+}
+
+.ventas-pos-container .tpv-item-thumb {
+    width: 40px;
+    height: 40px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.14);
     border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: #94a3b8;
+    color: #D5D9DF;
     flex-shrink: 0;
 }
 
-/* STEPPER NUMÉRICO (- 1 +) */
-.tpv-stepper {
-    display: inline-flex;
-    align-items: center;
-    border: 1px solid var(--border-strong, #cbd5e1);
-    border-radius: 6px;
-    overflow: hidden;
-    background: #ffffff;
+.ventas-pos-container .tpv-cart-item-title {
+    font-weight: 700;
+    color: #FFFFFF;
+    font-size: 13.5px;
+    line-height: 1.25;
 }
 
-.tpv-stepper-btn {
-    width: 28px;
-    height: 28px;
-    background: #f8fafc;
+.ventas-pos-container .tpv-cart-item-meta {
+    display: flex;
+    gap: 6px;
+    font-size: 11.5px;
+    color: #CBD5E1;
+    margin-top: 2px;
+}
+
+.ventas-pos-container .tpv-cart-item-code {
+    font-weight: 700;
+    color: var(--murano-orange);
+}
+
+.ventas-pos-container .tpv-cart-stock-manual {
+    font-size: 11.5px;
+    color: #CBD5E1;
+}
+
+.ventas-pos-container .tpv-cart-stock-service {
+    font-size: 11px;
+    font-weight: 700;
+    color: #ECEFF2;
+    background: rgba(255, 255, 255, 0.12);
+    padding: 2px 7px;
+    border-radius: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.ventas-pos-container .tpv-cart-stock-ok {
+    font-weight: 700;
+    color: #6EE7B7;
+    font-size: 12.5px;
+}
+
+.ventas-pos-container .tpv-cart-stock-low {
+    font-weight: 700;
+    color: #FCA5A5;
+    font-size: 12.5px;
+}
+
+.ventas-pos-container .tpv-cart-stock-unit {
+    font-size: 11px;
+    font-weight: 400;
+    color: #CBD5E1;
+}
+
+.ventas-pos-container .tpv-cart-price {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-weight: 600;
+    color: #ECEFF2;
+    white-space: nowrap;
+}
+
+.ventas-pos-container .tpv-cart-subtotal {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-weight: 800;
+    font-size: 13.5px;
+    color: #FFFFFF;
+    white-space: nowrap;
+}
+
+.ventas-pos-container .tpv-cart-del-btn {
+    background: transparent;
     border: none;
-    color: #475569;
+    color: #FCA5A5;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.ventas-pos-container .tpv-cart-del-btn:hover {
+    color: #FFFFFF;
+    background: var(--murano-danger);
+}
+
+/* STEPPER NUMÉRICO (- 1 +) EN OSCURO */
+.ventas-pos-container .tpv-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 6px;
+    overflow: hidden;
+    background: #2D2D2D;
+}
+
+.ventas-pos-container .tpv-stepper-btn {
+    width: 26px;
+    height: 28px;
+    background: rgba(255, 255, 255, 0.08);
+    border: none;
+    color: #FFFFFF;
     font-weight: 700;
     cursor: pointer;
     display: flex;
@@ -259,134 +797,348 @@
     transition: background 0.15s ease;
 }
 
-.tpv-stepper-btn:hover {
-    background: #e2e8f0;
-    color: #0f172a;
+.ventas-pos-container .tpv-stepper-btn:hover {
+    background: var(--murano-orange);
+    color: #FFFFFF;
 }
 
-.tpv-stepper-input {
-    width: 42px;
+.ventas-pos-container .tpv-stepper-input {
+    width: 40px;
     height: 28px;
     border: none;
     text-align: center;
     font-family: var(--font-mono, monospace);
     font-size: 13px;
     font-weight: 700;
-    color: #0f172a;
+    color: #FFFFFF;
     outline: none;
-    background: #ffffff;
+    background: transparent;
 }
 
-/* BOTONES DE FORMA DE PAGO */
-.tpv-payment-grid {
+/* FOOTER DE CARRITO */
+.ventas-pos-container .tpv-cart-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.ventas-pos-container .tpv-btn-vaciar {
+    background: rgba(217, 54, 54, 0.16);
+    color: #FCA5A5;
+    border: 1px solid rgba(217, 54, 54, 0.45);
+}
+
+.ventas-pos-container .tpv-btn-vaciar:hover:not(:disabled) {
+    background: var(--murano-danger);
+    color: #FFFFFF;
+    border-color: var(--murano-danger);
+}
+
+.ventas-pos-container .tpv-btn-vaciar:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* ==========================================================================
+   6. SECTOR C Y D: RESUMEN, TOTAL Y COBRANZA
+   ========================================================================== */
+
+.ventas-pos-container .tpv-fiscal-box {
+    background: var(--murano-surface-dark-2);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 8px;
+    padding: 13px 14px;
+    margin-bottom: 12px;
+}
+
+.ventas-pos-container .tpv-summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 13.5px;
+    color: #ECEFF2;
+}
+
+.ventas-pos-container .tpv-summary-row.is-sub {
+    font-size: 12.5px;
+    color: #D5D9DF;
+    margin-bottom: 6px;
+}
+
+.ventas-pos-container .tpv-summary-muted {
+    font-size: 12px;
+    color: #CBD5E1;
+}
+
+.ventas-pos-container .tpv-summary-val {
+    font-size: 15px;
+    color: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-summary-subval {
+    font-weight: 600;
+    color: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-discount-ctrl {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ventas-pos-container .tpv-discount-input-wrap {
+    display: flex;
+    align-items: center;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 6px;
+    overflow: hidden;
+    height: 32px;
+    background: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-discount-prefix {
+    background: #ECEFF2;
+    padding: 0 8px;
+    height: 100%;
+    display: inline-flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: #494949;
+}
+
+.ventas-pos-container .tpv-discount-input {
+    width: 48px;
+    border: none;
+    text-align: center;
+    font-weight: 700;
+    font-size: 13px;
+    color: #171C26;
+    outline: none;
+    background: #FFFFFF;
+}
+
+.ventas-pos-container .tpv-discount-amount {
+    font-size: 13.5px;
+    color: #D5D9DF;
+    min-width: 60px;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* BANNER TOTAL DESTACADO ESTILO COTIZADOR */
+.ventas-pos-container .total-highlight-banner {
+    background: var(--murano-surface-dark-header);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 14px 18px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.ventas-pos-container .total-label {
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFFFFF;
+    letter-spacing: 0.5px;
+}
+
+.ventas-pos-container .total-amount {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--murano-orange);
+    letter-spacing: -0.5px;
+    white-space: nowrap;
+}
+
+/* SECTOR D: FORMA Y ESTADO DE PAGO */
+.ventas-pos-container .tpv-pay-block {
+    margin-bottom: 16px;
+}
+
+.ventas-pos-container .tpv-payment-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
+    gap: 9px;
 }
 
-.tpv-payment-btn {
+.ventas-pos-container .tpv-payment-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    height: 44px;
-    border: 1px solid var(--border-strong, #cbd5e1);
+    height: 42px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
-    background: #ffffff;
-    color: var(--text-primary, #0f172a);
-    font-size: 13px;
+    background: var(--murano-surface-dark-2);
+    color: #ECEFF2;
+    font-size: 12.5px;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
-.tpv-payment-btn:hover {
-    background: #f8fafc;
-    border-color: #94a3b8;
+.ventas-pos-container .tpv-payment-btn:hover {
+    background: #555555;
+    border-color: rgba(255, 255, 255, 0.35);
+    color: #FFFFFF;
 }
 
-.tpv-payment-btn.active {
-    background: #d97706;
-    border-color: #d97706;
-    color: #ffffff;
-    box-shadow: 0 2px 8px rgba(217, 119, 6, 0.3);
+.ventas-pos-container .tpv-payment-btn.active {
+    background: var(--murano-orange);
+    border-color: var(--murano-orange);
+    color: #FFFFFF;
+    box-shadow: 0 2px 10px rgba(242, 140, 0, 0.35);
 }
 
-.tpv-payment-btn.full-width {
+.ventas-pos-container .tpv-payment-btn.full-width {
     grid-column: span 2;
 }
 
-/* ESTADO DE PAGO (PAGADO / PENDIENTE) */
-.tpv-status-toggle {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    margin-top: 10px;
+.ventas-pos-container .tpv-payment-btn.is-mercadopago:not(.active) {
+    color: #7DD3FC;
+    border-color: rgba(125, 211, 252, 0.3);
 }
 
-.tpv-status-btn {
+/* ESTADO DE PAGO (PAGADO / PENDIENTE) */
+.ventas-pos-container .tpv-status-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 9px;
+}
+
+.ventas-pos-container .tpv-status-btn {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 6px;
     height: 40px;
-    border: 1px solid var(--border-strong, #cbd5e1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 8px;
-    background: #ffffff;
-    color: var(--text-secondary, #64748b);
+    background: var(--murano-surface-dark-2);
+    color: #D5D9DF;
     font-size: 13px;
     font-weight: 700;
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
-.tpv-status-btn.active-pagado {
-    background: #ecfdf5;
-    border-color: #059669;
-    color: #047857;
+.ventas-pos-container .tpv-status-btn:hover {
+    background: #555555;
+    color: #FFFFFF;
 }
 
-.tpv-status-btn.active-pendiente {
-    background: #fffbeb;
-    border-color: #d97706;
-    color: #b45309;
+.ventas-pos-container .tpv-status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    display: inline-block;
+}
+
+.ventas-pos-container .tpv-status-btn.active-pagado {
+    background: var(--murano-success);
+    border-color: var(--murano-success);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 140, 97, 0.35);
+}
+
+.ventas-pos-container .tpv-status-btn.active-pendiente {
+    background: var(--murano-orange);
+    border-color: var(--murano-orange);
+    color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(242, 140, 0, 0.35);
 }
 
 /* BOTÓN CONFIRMAR VENTA */
-.tpv-btn-confirm {
+.ventas-pos-container .tpv-btn-confirm {
     width: 100%;
-    height: 50px;
-    background: var(--brand-primary, #d97706);
-    color: #ffffff;
-    border: none;
-    border-radius: 10px;
-    font-size: 16px;
+    height: 48px;
+    background: var(--murano-orange);
+    color: #FFFFFF;
+    border: 1px solid var(--murano-orange);
+    border-radius: 8px;
+    font-size: 15px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 10px;
     cursor: pointer;
-    box-shadow: 0 4px 14px rgba(217, 119, 6, 0.35);
+    box-shadow: 0 4px 14px rgba(242, 140, 0, 0.35);
     transition: all 0.15s ease;
-    margin-top: 16px;
+    margin-top: 6px;
 }
 
-.tpv-btn-confirm:hover {
-    background: var(--brand-primary-hover, #b45309);
+.ventas-pos-container .tpv-btn-confirm:hover:not(:disabled) {
+    background: var(--murano-orange-hover);
+    border-color: var(--murano-orange-hover);
     transform: translateY(-1px);
-    box-shadow: 0 6px 18px rgba(217, 119, 6, 0.45);
+    box-shadow: 0 6px 18px rgba(242, 140, 0, 0.45);
 }
 
-.tpv-btn-confirm:disabled {
-    opacity: 0.5;
+.ventas-pos-container .tpv-btn-confirm:disabled {
+    opacity: 0.48;
     cursor: not-allowed;
     transform: none;
     box-shadow: none;
 }
 
-/* MODALES DEL MÓDULO VENTAS (HISTORIAL Y TPV) */
+.ventas-pos-container .tpv-confirm-hint {
+    font-size: 11.5px;
+    color: #D5D9DF;
+    text-align: center;
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+
+.ventas-pos-container .tpv-confirm-hint svg {
+    color: var(--murano-orange);
+    flex-shrink: 0;
+}
+
+@media (max-width: 576px) {
+    .ventas-pos-container .header-divider {
+        display: none;
+    }
+
+    .ventas-pos-container .ventas-header-actions {
+        width: 100%;
+    }
+
+    .ventas-pos-container .ventas-header-actions .btn,
+    .ventas-pos-container .ventas-header-actions .btn-pill-light {
+        flex: 1 1 auto;
+    }
+
+    .ventas-pos-container .tpv-cart-table {
+        min-width: 480px;
+    }
+
+    .ventas-pos-container .total-amount {
+        font-size: 22px;
+    }
+
+    .ventas-pos-container .tpv-cart-footer .btn,
+    .ventas-pos-container .tpv-cart-footer .btn-pill-light {
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   7. MODALES DEL MÓDULO VENTAS (HISTORIAL Y TPV)
+   ========================================================================== */
 .stock-modal-backdrop {
     position: fixed;
     top: 0;
@@ -519,8 +1271,8 @@
 }
 
 .stock-field-input:focus {
-    border-color: var(--brand-primary, #d97706);
-    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.12);
+    border-color: var(--brand-primary, #F28C00);
+    box-shadow: 0 0 0 3px rgba(242, 140, 0, 0.15);
 }
 
 /* BREADCRUMB */
