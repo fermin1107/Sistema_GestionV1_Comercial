@@ -3,11 +3,11 @@
 declare(strict_types=1);
 
 /**
- * Plantilla Documental Comercial Oficial para Exportación a PDF vía mPDF.
+ * Plantilla Documental Comercial Oficial para Exportación a PDF vía mPDF (Cotizador MuranoV2).
  * 
  * Diseñada exclusivamente para renderizado determinista en A4 por mPDF.
- * Conserva la identidad visual, tipografías, colores, membrete institucional,
- * desglose de productos y cálculos comerciales de documento.php.
+ * Replica fielmente la estética delicada, equilibrada y moderna de documento.php
+ * mediante tablas y bloques 100% compatibles con el motor mPDF.
  * 
  * @var array $cotizacion Datos completos de la cotización y sus ítems
  */
@@ -144,7 +144,7 @@ $formatItemComercial = function(array $item): array {
     ];
 };
 
-// Íconos vectoriales SVG optimizados para mPDF
+// Íconos vectoriales SVG limpios y compatibles con mPDF
 $svgIcons = [
     'ventana' => '<svg viewBox="0 0 120 90" width="38" height="30"><rect x="5" y="5" width="110" height="80" rx="3" fill="#f8fafc" stroke="#334155" stroke-width="4"/><rect x="12" y="12" width="46" height="66" rx="2" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/><rect x="62" y="12" width="46" height="66" rx="2" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/><line x1="53" y1="40" x2="53" y2="50" stroke="#0369a1" stroke-width="4"/><line x1="67" y1="40" x2="67" y2="50" stroke="#0369a1" stroke-width="4"/></svg>',
     'vidrio' => '<svg viewBox="0 0 120 90" width="38" height="30"><rect x="15" y="10" width="90" height="70" rx="4" fill="#ecfeff" stroke="#0891b2" stroke-width="4"/><line x1="30" y1="20" x2="50" y2="40" stroke="#ffffff" stroke-width="3"/><line x1="65" y1="20" x2="95" y2="50" stroke="#ffffff" stroke-width="3"/><line x1="30" y1="50" x2="55" y2="75" stroke="#a5f3fc" stroke-width="2"/></svg>',
@@ -164,82 +164,72 @@ $svgIcons = [
         body {
             font-family: 'DejaVu Sans', Helvetica, Arial, sans-serif;
             color: #1e293b;
-            font-size: 10pt;
-            line-height: 1.35;
+            font-size: 8.5pt;
+            line-height: 1.4;
         }
 
         .mono {
             font-family: 'DejaVu Sans Mono', Courier, monospace;
         }
 
-        .table-layout {
-            width: 100%;
-            border-collapse: collapse;
-            border: none;
-            margin: 0;
-            padding: 0;
-        }
-
-        .table-layout td {
-            vertical-align: top;
-            padding: 0;
-            border: none;
-        }
-
         /* ENCABEZADO INSTITUCIONAL */
         .doc-header-table {
             width: 100%;
             border-collapse: collapse;
-            border-bottom: 2.5pt solid <?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;
-            margin-bottom: 10pt;
-            padding-bottom: 8pt;
+            border-bottom: 2pt solid <?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;
+            margin-bottom: 11pt;
+            padding-bottom: 9pt;
         }
 
         .doc-header-table td {
             vertical-align: top;
             border: none;
+            padding: 0;
         }
 
         .logo-img {
-            max-width: 250px;
-            max-height: 60px;
+            max-height: 48px;
+            max-width: 220px;
         }
 
         .brand-contact {
-            font-size: 8.5pt;
+            font-size: 8pt;
             color: #475569;
-            line-height: 1.35;
+            line-height: 1.38;
             margin-top: 4pt;
         }
 
         .brand-contact strong {
             color: #0f172a;
+            font-size: 8.5pt;
         }
 
         .doc-tag {
-            font-size: 8pt;
+            font-size: 7.5pt;
             font-weight: bold;
             color: <?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;
-            background-color: #fef3c7;
-            border: 0.5pt solid #fde68a;
-            padding: 2pt 6pt;
+            background-color: #fffbeb;
+            border: 0.6pt solid #fde68a;
+            padding: 2.5pt 7pt;
             border-radius: 3pt;
             text-transform: uppercase;
+            letter-spacing: 0.5pt;
         }
 
         .doc-number {
-            font-size: 17pt;
+            font-size: 16.5pt;
             font-weight: bold;
             color: #0f172a;
-            margin-top: 2pt;
-            margin-bottom: 2pt;
+            margin-top: 3pt;
+            margin-bottom: 3pt;
             font-family: 'DejaVu Sans Mono', Courier, monospace;
+            letter-spacing: -0.3pt;
         }
 
         .doc-meta-text {
-            font-size: 9pt;
+            font-size: 8.5pt;
             color: #475569;
-            line-height: 1.3;
+            line-height: 1.4;
         }
 
         /* BLOQUE CLIENTE Y PROYECTO */
@@ -247,45 +237,80 @@ $svgIcons = [
             width: 100%;
             border-collapse: collapse;
             background-color: #f8fafc;
-            border: 0.8pt solid #e2e8f0;
-            border-left: 3.5pt solid <?= htmlspecialchars($colorAccent, ENT_QUOTES) ?>;
+            border: 0.6pt solid #e2e8f0;
+            border-left: 3pt solid <?= htmlspecialchars($colorAccent, ENT_QUOTES) ?>;
+            border-radius: 4pt;
             margin-bottom: 12pt;
         }
 
-        .client-box-table td {
-            padding: 7pt 10pt;
+        .client-box-table td.col-client {
+            width: 54%;
+            padding: 8pt 11pt;
             vertical-align: top;
             border: none;
         }
 
+        .client-box-table td.col-validity {
+            width: 46%;
+            padding: 8pt 11pt;
+            vertical-align: top;
+            border: none;
+            border-left: 0.5pt solid #e2e8f0;
+        }
+
         .box-title {
-            font-size: 7.5pt;
+            font-size: 7pt;
             font-weight: bold;
             text-transform: uppercase;
+            letter-spacing: 0.5pt;
             color: #64748b;
             margin-bottom: 3pt;
         }
 
         .box-name {
-            font-size: 12pt;
+            font-size: 11pt;
             font-weight: bold;
             color: #0f172a;
-            margin-bottom: 2pt;
+            line-height: 1.3;
+            margin-bottom: 4pt;
+            letter-spacing: -0.2pt;
         }
 
         .box-data {
-            font-size: 8.5pt;
+            font-size: 8pt;
             color: #475569;
-            line-height: 1.35;
+            line-height: 1.45;
+        }
+
+        .box-data strong {
+            color: #0f172a;
         }
 
         /* TABLA DE PRODUCTOS */
-        .table-heading {
-            font-size: 9.5pt;
+        .table-heading-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 4pt;
+        }
+
+        .table-heading-table td {
+            border: none;
+            padding: 0;
+        }
+
+        .table-heading-title {
+            font-size: 8.5pt;
             font-weight: bold;
             text-transform: uppercase;
+            letter-spacing: 0.4pt;
             color: #0f172a;
-            margin-bottom: 5pt;
+        }
+
+        .table-heading-count {
+            text-align: right;
+            font-size: 7.5pt;
+            font-weight: normal;
+            color: #64748b;
         }
 
         table.doc-table {
@@ -299,30 +324,35 @@ $svgIcons = [
             color: #475569;
             font-weight: bold;
             text-transform: uppercase;
-            font-size: 8pt;
-            padding: 6pt 4pt;
-            border-top: 0.8pt solid #cbd5e1;
-            border-bottom: 1.5pt solid #cbd5e1;
+            font-size: 7.5pt;
+            letter-spacing: 0.3pt;
+            padding: 6pt 5pt;
+            border-top: 0.6pt solid #cbd5e1;
+            border-bottom: 1pt solid #cbd5e1;
         }
 
         table.doc-table td {
-            padding: 6pt 4pt;
-            border-bottom: 0.8pt solid #e2e8f0;
+            padding: 6pt 5pt;
+            border-bottom: 0.5pt solid #e2e8f0;
             vertical-align: middle;
-            font-size: 9pt;
+            font-size: 8.5pt;
         }
 
         table.doc-table tr {
             page-break-inside: avoid;
         }
 
+        table.doc-table tr:last-child td {
+            border-bottom: 0.8pt solid #cbd5e1;
+        }
+
         .col-icon {
-            width: 48px;
+            width: 44px;
             text-align: center;
         }
 
         .col-desc {
-            width: 44%;
+            width: 43%;
             text-align: left;
         }
 
@@ -332,53 +362,56 @@ $svgIcons = [
         }
 
         .col-cant {
-            width: 9%;
+            width: 8%;
             text-align: center;
         }
 
         .col-unit {
-            width: 15%;
+            width: 16%;
             text-align: right;
         }
 
         .col-sub {
-            width: 15%;
+            width: 16%;
             text-align: right;
         }
 
         .item-icon-box {
-            width: 40px;
-            height: 32px;
+            width: 38px;
+            height: 30px;
             background-color: #f8fafc;
             border: 0.5pt solid #e2e8f0;
             border-radius: 3pt;
             text-align: center;
             vertical-align: middle;
             margin: 0 auto;
+            padding-top: 1pt;
         }
 
         .item-title {
             font-weight: bold;
-            font-size: 9.5pt;
+            font-size: 9pt;
             color: #0f172a;
-            margin-bottom: 1pt;
+            line-height: 1.25;
+            margin-bottom: 1.5pt;
         }
 
         .item-subtitle {
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #64748b;
-            line-height: 1.25;
+            line-height: 1.35;
         }
 
         .item-dim-badge {
             font-family: 'DejaVu Sans Mono', Courier, monospace;
             font-weight: bold;
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #0f172a;
             background-color: #f1f5f9;
-            padding: 1.5pt 4pt;
+            padding: 1.5pt 5pt;
             border-radius: 2pt;
             border: 0.5pt solid #e2e8f0;
+            white-space: nowrap;
         }
 
         /* SECCIÓN INFERIOR: CONDICIONES Y TOTALES */
@@ -397,24 +430,25 @@ $svgIcons = [
 
         .conditions-card {
             background-color: #f8fafc;
-            border: 0.8pt solid #e2e8f0;
+            border: 0.6pt solid #e2e8f0;
             border-radius: 4pt;
             padding: 8pt 10pt;
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #475569;
-            line-height: 1.35;
+            line-height: 1.45;
         }
 
         .conditions-card-title {
-            font-size: 8pt;
+            font-size: 7.5pt;
             font-weight: bold;
             text-transform: uppercase;
+            letter-spacing: 0.4pt;
             color: #0f172a;
             margin-bottom: 4pt;
         }
 
         .conditions-card ul {
-            padding-left: 12pt;
+            padding-left: 11pt;
             margin: 0;
         }
 
@@ -424,7 +458,7 @@ $svgIcons = [
 
         .totals-card {
             background-color: #ffffff;
-            border: 0.8pt solid #cbd5e1;
+            border: 0.7pt solid #cbd5e1;
             border-top: 2.5pt solid <?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;
             border-radius: 4pt;
             padding: 8pt 10pt;
@@ -433,7 +467,7 @@ $svgIcons = [
         .totals-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 9pt;
+            font-size: 8.5pt;
         }
 
         .totals-table td {
@@ -454,25 +488,28 @@ $svgIcons = [
         }
 
         .totals-grand td {
-            border-top: 1.5pt solid #cbd5e1;
-            padding-top: 5pt;
-            font-size: 11pt;
+            border-top: 1.2pt solid #cbd5e1;
+            padding-top: 6pt;
+            margin-top: 3pt;
+            font-size: 10pt;
             font-weight: bold;
             color: #0f172a;
         }
 
         .totals-grand .grand-price {
-            font-size: 13pt;
+            font-size: 13.5pt;
+            font-weight: bold;
             color: #0f172a;
+            font-family: 'DejaVu Sans Mono', Courier, monospace;
         }
 
         /* PIE INSTITUCIONAL Y FIRMA */
         .doc-footer-table {
             width: 100%;
             border-collapse: collapse;
-            border-top: 0.8pt solid #e2e8f0;
+            border-top: 0.6pt solid #e2e8f0;
             margin-top: 14pt;
-            padding-top: 6pt;
+            padding-top: 8pt;
             page-break-inside: avoid;
         }
 
@@ -480,17 +517,17 @@ $svgIcons = [
             vertical-align: bottom;
             border: none;
             padding: 0;
-            font-size: 8pt;
+            font-size: 7.5pt;
             color: #64748b;
         }
 
         .signature-box {
-            width: 170px;
-            border-top: 0.8pt solid #94a3b8;
+            width: 160px;
+            border-top: 0.75pt solid #94a3b8;
             text-align: center;
             padding-top: 3pt;
-            font-size: 8pt;
-            color: #475569;
+            font-size: 7.5pt;
+            color: #334155;
             margin-left: auto;
         }
     </style>
@@ -504,7 +541,7 @@ $svgIcons = [
                 <?php if (!empty($logoSrc)): ?>
                     <img src="<?= $logoSrc ?>" alt="<?= htmlspecialchars($emisorNombre, ENT_QUOTES) ?>" class="logo-img">
                 <?php else: ?>
-                    <div style="font-size:16pt; font-weight:bold; color:#0f172a;"><?= htmlspecialchars($emisorNombre, ENT_QUOTES) ?></div>
+                    <div style="font-size:15pt; font-weight:bold; color:#0f172a; margin-bottom:3pt;"><?= htmlspecialchars($emisorNombre, ENT_QUOTES) ?></div>
                 <?php endif; ?>
                 <div class="brand-contact">
                     <div><strong><?= htmlspecialchars($emisorNombre, ENT_QUOTES) ?></strong></div>
@@ -516,8 +553,8 @@ $svgIcons = [
             <td style="width: 42%; text-align: right;">
                 <span class="doc-tag">COTIZACIÓN</span>
                 <div class="doc-number"><?= htmlspecialchars((string)$cotizacion['numero'], ENT_QUOTES) ?></div>
-                <div class="doc-meta-text">Fecha: <strong><?= htmlspecialchars($fechaEmision, ENT_QUOTES) ?></strong></div>
-                <div class="doc-meta-text" style="color:#64748b;">Atendido por: <?= htmlspecialchars((string)($cotizacion['usuario_nombre'] ?? 'Mostrador'), ENT_QUOTES) ?></div>
+                <div class="doc-meta-text">Fecha de Emisión: <strong style="color:#0f172a;"><?= htmlspecialchars($fechaEmision, ENT_QUOTES) ?></strong></div>
+                <div class="doc-meta-text" style="color:#64748b;">Asesor Comercial: <?= htmlspecialchars((string)($cotizacion['usuario_nombre'] ?? 'Mostrador'), ENT_QUOTES) ?></div>
             </td>
         </tr>
     </table>
@@ -525,7 +562,7 @@ $svgIcons = [
     <!-- BANNER DE CLIENTE Y REFERENCIA -->
     <table class="client-box-table">
         <tr>
-            <td style="width: 55%;">
+            <td class="col-client">
                 <div class="box-title">Datos del Cliente</div>
                 <div class="box-name">
                     <?= htmlspecialchars((string)($cotizacion['cliente_nombre'] !== '' ? $cotizacion['cliente_nombre'] : 'Consumidor Final'), ENT_QUOTES) ?>
@@ -545,28 +582,30 @@ $svgIcons = [
                     <?php endif; ?>
                 </div>
             </td>
-            <td style="width: 45%;">
+            <td class="col-validity">
                 <div class="box-title">Referencia y Validez</div>
-                <div class="box-data" style="margin-top: 3pt;">
+                <div class="box-data" style="margin-top: 2pt;">
                     <?php if (!empty($cotizacion['proyecto_referencia'])): ?>
-                        <div>Obra / Ref: <strong><?= htmlspecialchars((string)$cotizacion['proyecto_referencia'], ENT_QUOTES) ?></strong></div>
+                        <div>Obra / Referencia: <strong><?= htmlspecialchars((string)$cotizacion['proyecto_referencia'], ENT_QUOTES) ?></strong></div>
                     <?php else: ?>
-                        <div>Cotización de Mostrador</div>
+                        <div style="color:#64748b;">Cotización de Mostrador</div>
                     <?php endif; ?>
-                    <div style="margin-top: 2pt;">Validez de la oferta: <strong><?= $diasValidez ?> días</strong> (hasta el <?= $fechaValidez ?>)</div>
-                    <div>Condición de pago: <strong>Contado / Según acuerdo</strong></div>
+                    <div style="margin-top: 3pt;">Validez de la oferta: <strong><?= $diasValidez ?> días corridos</strong> (hasta el <?= $fechaValidez ?>)</div>
+                    <div>Condición de pago: <strong>Contado / Según acuerdo comercial</strong></div>
                 </div>
             </td>
         </tr>
     </table>
 
     <!-- TABLA COMERCIAL DE ÍTEMS -->
-    <div class="table-heading">
-        Detalle de Aberturas y Productos Cotizados
-        <span style="font-size:8pt; font-weight:normal; color:#64748b; text-transform:none;">
-            (<?= count($cotizacion['items']) ?> <?= count($cotizacion['items']) === 1 ? 'ítem' : 'ítems' ?>)
-        </span>
-    </div>
+    <table class="table-heading-table">
+        <tr>
+            <td class="table-heading-title">Detalle de Aberturas y Productos Cotizados</td>
+            <td class="table-heading-count">
+                <?= count($cotizacion['items']) ?> <?= count($cotizacion['items']) === 1 ? 'ítem' : 'ítems' ?>
+            </td>
+        </tr>
+    </table>
 
     <table class="doc-table">
         <thead>
@@ -606,7 +645,7 @@ $svgIcons = [
                         if (file_exists($fullImg)) {
                             $mime = 'image/png';
                             $base64Data = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($fullImg));
-                            $iconHtml = "<img src=\"{$base64Data}\" alt=\"{$tipCod}\" style=\"max-width:38px; max-height:30px;\">";
+                            $iconHtml = "<img src=\"{$base64Data}\" alt=\"{$tipCod}\" style=\"max-width:36px; max-height:28px;\">";
                         }
                     } elseif (($catTips[$tipCod]['icono'] ?? '') === 'puerta') {
                         $iconHtml = $svgIcons['puerta'] ?? $svgIcons['ventana'];
@@ -632,7 +671,7 @@ $svgIcons = [
                             <span style="color:#64748b;"><?= htmlspecialchars($textoMedidas, ENT_QUOTES) ?></span>
                         <?php endif; ?>
                     </td>
-                    <td class="col-cant mono" style="font-weight:bold;">
+                    <td class="col-cant mono" style="font-weight:bold; color:#0f172a;">
                         <?= (int)$it['cantidad'] ?> u.
                     </td>
                     <td class="col-unit mono" style="color:#475569;">
@@ -668,19 +707,19 @@ $svgIcons = [
     ?>
     <table class="bottom-table">
         <tr>
-            <td style="width: 54%; padding-right: 12pt;">
+            <td style="width: 53%; padding-right: 11pt;">
                 <div class="conditions-card">
                     <div class="conditions-card-title">Condiciones Comerciales y Notas</div>
                     <ul>
-                        <li>Importes consignados en <strong>Pesos Argentinos ($ ARS)</strong>.</li>
-                        <li>Precios válidos por <?= $diasValidez ?> días corridos desde la fecha de emisión.</li>
-                        <li>Aberturas de aluminio con perfiles certificados, kit y herrajes.</li>
-                        <li>Plazo de entrega a convenir al confirmar el pedido o seña.</li>
-                        <li>No reserva materiales ni congela precios sin anticipo comercial.</li>
+                        <li>Los importes consignados están expresados en <strong>Pesos Argentinos ($ ARS)</strong>.</li>
+                        <li>Precios válidos por <?= $diasValidez ?> días corridos a partir de la fecha de emisión.</li>
+                        <li>Las aberturas de aluminio incluyen perfiles de aleación certificada, kit de armado y herrajes según línea cotizada.</li>
+                        <li>Plazos de entrega a coordinar al momento de la confirmación formal del pedido o seña.</li>
+                        <li>La cotización no reserva materiales ni congela precios sin anticipo comercial pactado.</li>
                     </ul>
                 </div>
             </td>
-            <td style="width: 46%;">
+            <td style="width: 47%;">
                 <div class="totals-card">
                     <table class="totals-table">
                         <tr>
@@ -693,7 +732,7 @@ $svgIcons = [
                         </tr>
                         <?php if ($descPorc > 0 || $descMonto > 0): ?>
                             <tr>
-                                <td class="totals-label" style="color:#dc2626;">Descuento (<?= number_format($descPorc, 1) ?>%):</td>
+                                <td class="totals-label" style="color:#dc2626; font-weight:bold;">Descuento Comercial (<?= number_format($descPorc, 1) ?>%):</td>
                                 <td class="totals-value" style="color:#dc2626;">-$ <?= number_format($descMonto, 2, ',', '.') ?></td>
                             </tr>
                         <?php endif; ?>
@@ -707,7 +746,7 @@ $svgIcons = [
                                 <td class="totals-value"><?= (float)$alicuotaPorc ?>%</td>
                             </tr>
                             <tr>
-                                <td class="totals-label" style="color:<?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;">IVA Calculado:</td>
+                                <td class="totals-label" style="color:<?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>; font-weight:bold;">IVA Calculado:</td>
                                 <td class="totals-value" style="color:<?= htmlspecialchars($colorPrimario, ENT_QUOTES) ?>;">$ <?= number_format($ivaMontoVal, 2, ',', '.') ?></td>
                             </tr>
                         <?php endif; ?>
@@ -725,14 +764,14 @@ $svgIcons = [
     <table class="doc-footer-table">
         <tr>
             <td style="width: 58%;">
-                <div><strong>Murano Cristal y Aluminio &bull; Fábrica de Aberturas y Vidrios</strong></div>
-                <div>Documento generado por el Cotizador Comercial &bull; Fecha: <?= date('d/m/Y H:i') ?></div>
+                <div style="font-size:7.5pt; font-weight:bold; color:#334155;">Murano Cristal y Aluminio &bull; Fábrica de Aberturas y Vidrios</div>
+                <div style="font-size:7pt; color:#64748b; line-height:1.35; margin-top:1pt;">Documento generado por el Cotizador Comercial &bull; Fecha y hora: <?= date('d/m/Y H:i') ?></div>
             </td>
             <td style="width: 42%; text-align: right;">
                 <div class="signature-box">
-                    <div style="height: 24pt;"></div>
-                    <div><strong>Conformidad del Cliente</strong></div>
-                    <div style="font-size:7.5pt; color:#64748b;">Firma y Aclaración</div>
+                    <div style="height: 22pt;"></div>
+                    <div style="font-size:7.5pt; font-weight:bold; color:#334155;">Conformidad del Cliente</div>
+                    <div style="font-size:6.5pt; color:#64748b;">Firma y Aclaración</div>
                 </div>
             </td>
         </tr>
@@ -740,4 +779,3 @@ $svgIcons = [
 
 </body>
 </html>
-
