@@ -561,9 +561,8 @@ class MySqlUsuarioRepository implements UsuarioRepositoryInterface
 
         // Roles asignados en usuario_roles
         $roles = $this->getRolesPorUsuario($usuarioId);
-        // Si rol_id en tabla usuarios fue modificado directamente y no coincide con usuario_roles:
+        // Si rol_id en tabla usuarios difiere de usuario_roles, resolver en memoria sin escribir en BD durante lecturas
         if (!empty($roles) && $rolCodigo !== '' && !in_array($rolCodigo, $roles, true)) {
-            $this->syncRolesUsuario($usuarioId, [$rolCodigo]);
             $roles = [$rolCodigo];
         } elseif (empty($roles)) {
             $roles = [($rolCodigo === 'admin') ? 'admin' : (($rolCodigo === 'operador') ? 'ventas' : $rolCodigo)];
