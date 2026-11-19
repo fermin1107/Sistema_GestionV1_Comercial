@@ -54,7 +54,9 @@ class PresupuestoQueryService
     public function obtenerConfirmados(): array
     {
         $confirmados = [];
-        $todos = $this->repo->getAll();
+        $todos = method_exists($this->repo, 'search')
+            ? $this->repo->search(null, 'confirmados')
+            : $this->repo->getAll();
 
         foreach ($todos as $p) {
             if (strtolower(trim((string)$p->estado)) === 'confirmado') {
