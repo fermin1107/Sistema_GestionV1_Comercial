@@ -32,26 +32,77 @@ class FacturacionService
     }
 
     /**
+     * Retorna listado filtrado y métricas agregadas de facturación en una sola carga,
+     * evitando consultas duplicadas sobre presupuestos confirmados y facturas.
+     *
+     * @return array{
+     *     presupuestos: array<int, array<string, mixed>>,
+     *     metricas: array{pendientes_count: int, facturados_count: int, total_count: int, importe_pendiente: float, importe_facturado: float, importe_total: float}
+     * }
+     */
+    public function obtenerListadoYMetricas(string $tab = 'pendientes', ?string $busqueda = null): array
+    {
+        $confirmados = $this->presupuestosQuery->obtenerConfirmados();
+        $facturasMap = $this->repo->getAll();
+
+        $items = [];
+        $pendientesCount = 0;
+        $facturadosCount = 0;
+        $importePendiente = 0.0;
+        $importeFacturado = 0.0;
+
+        foreach ($confirmados as $p) {
+            $factura = $this->resolverFacturaDesdeMapa($facturasMap, $p);
+            $total = (float)($p['total'] ?? 0.0);
+
+            if ($factura !== null) {
+                $facturadosCount++;
+                $importeFacturado += $total;
+            } else {
+                $pendientesCount++;
+                $importePendiente += $total;
+            }
+
+            if ($tab === 'facturados') {
+                if ($factura !== null) {
+                    $p['estado_facturacion'] = 'FACTURADO';
+                    $p['factura'] = $factura;
+                    $items[] = $p;
+                }
+            } elseif ($tab === 'todos') {
+                $p['estado_facturacion'] = ($factura !== null) ? 'FACTURADO' : 'PENDIENTE';
+                $p['factura'] = $factura;
+                $items[] = $p;
+            } else {
+                if ($factura === null) {
+                    $p['estado_facturacion'] = 'PENDIENTE';
+                    $p['factura'] = null;
+                    $items[] = $p;
+                }
+            }
+        }
+
+        return [
+            'presupuestos' => $this->filtrarPorBusqueda($items, $busqueda),
+            'metricas' => [
+                'pendientes_count'  => $pendientesCount,
+                'facturados_count'  => $facturadosCount,
+                'total_count'       => $pendientesCount + $facturadosCount,
+                'importe_pendiente' => $importePendiente,
+                'importe_facturado' => $importeFacturado,
+                'importe_total'     => $importePendiente + $importeFacturado,
+            ],
+        ];
+    }
+
+    /**
      * Retorna los presupuestos confirmados que aún no poseen factura adjunta (PENDIENTES).
      *
      * @return array<int, array<string, mixed>>
      */
     public function listarPendientes(?string $busqueda = null): array
     {
-        $confirmados = $this->presupuestosQuery->obtenerConfirmados();
-        $pendientes = [];
-
-        foreach ($confirmados as $p) {
-            $id = (string)$p['id'];
-            $numero = (string)($p['numero'] ?? $id);
-            if (!$this->repo->hasFactura($id) && !$this->repo->hasFactura($numero)) {
-                $p['estado_facturacion'] = 'PENDIENTE';
-                $p['factura'] = null;
-                $pendientes[] = $p;
-            }
-        }
-
-        return $this->filtrarPorBusqueda($pendientes, $busqueda);
+        return $this->obtenerListadoYMetricas('pendientes', $busqueda)['presupuestos'];
     }
 
     /**
@@ -61,21 +112,7 @@ class FacturacionService
      */
     public function listarFacturados(?string $busqueda = null): array
     {
-        $confirmados = $this->presupuestosQuery->obtenerConfirmados();
-        $facturados = [];
-
-        foreach ($confirmados as $p) {
-            $id = (string)$p['id'];
-            $numero = (string)($p['numero'] ?? $id);
-            $factura = $this->repo->getByPresupuestoId($id) ?? $this->repo->getByPresupuestoId($numero);
-            if ($factura !== null) {
-                $p['estado_facturacion'] = 'FACTURADO';
-                $p['factura'] = $factura;
-                $facturados[] = $p;
-            }
-        }
-
-        return $this->filtrarPorBusqueda($facturados, $busqueda);
+        return $this->obtenerListadoYMetricas('facturados', $busqueda)['presupuestos'];
     }
 
     /**
@@ -85,19 +122,7 @@ class FacturacionService
      */
     public function listarTodos(?string $busqueda = null): array
     {
-        $confirmados = $this->presupuestosQuery->obtenerConfirmados();
-        $todos = [];
-
-        foreach ($confirmados as $p) {
-            $id = (string)$p['id'];
-            $numero = (string)($p['numero'] ?? $id);
-            $factura = $this->repo->getByPresupuestoId($id) ?? $this->repo->getByPresupuestoId($numero);
-            $p['estado_facturacion'] = ($factura !== null) ? 'FACTURADO' : 'PENDIENTE';
-            $p['factura'] = $factura;
-            $todos[] = $p;
-        }
-
-        return $this->filtrarPorBusqueda($todos, $busqueda);
+        return $this->obtenerListadoYMetricas('todos', $busqueda)['presupuestos'];
     }
 
     /**
@@ -107,33 +132,21 @@ class FacturacionService
      */
     public function getMetricas(): array
     {
-        $confirmados = $this->presupuestosQuery->obtenerConfirmados();
-        $pendientesCount = 0;
-        $facturadosCount = 0;
-        $importePendiente = 0.0;
-        $importeFacturado = 0.0;
+        return $this->obtenerListadoYMetricas('todos', null)['metricas'];
+    }
 
-        foreach ($confirmados as $p) {
-            $total = (float)($p['total'] ?? 0.0);
-            $id = (string)$p['id'];
-            $numero = (string)($p['numero'] ?? $id);
-            if ($this->repo->hasFactura($id) || $this->repo->hasFactura($numero)) {
-                $facturadosCount++;
-                $importeFacturado += $total;
-            } else {
-                $pendientesCount++;
-                $importePendiente += $total;
-            }
+    /**
+     * @param array<string, FacturaAdjunta> $facturasMap
+     * @param array<string, mixed> $p
+     */
+    private function resolverFacturaDesdeMapa(array $facturasMap, array $p): ?FacturaAdjunta
+    {
+        $id = (string)$p['id'];
+        if (isset($facturasMap[$id])) {
+            return $facturasMap[$id];
         }
-
-        return [
-            'pendientes_count'  => $pendientesCount,
-            'facturados_count'  => $facturadosCount,
-            'total_count'       => $pendientesCount + $facturadosCount,
-            'importe_pendiente' => $importePendiente,
-            'importe_facturado' => $importeFacturado,
-            'importe_total'     => $importePendiente + $importeFacturado,
-        ];
+        $numero = (string)($p['numero'] ?? $id);
+        return $facturasMap[$numero] ?? null;
     }
 
     /**

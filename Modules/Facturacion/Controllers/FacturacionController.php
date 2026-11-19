@@ -40,13 +40,9 @@ class FacturacionController
 
         $busqueda = isset($_GET['q']) && is_string($_GET['q']) ? trim($_GET['q']) : '';
 
-        $presupuestos = match ($tab) {
-            'facturados' => $this->service->listarFacturados($busqueda !== '' ? $busqueda : null),
-            'todos'      => $this->service->listarTodos($busqueda !== '' ? $busqueda : null),
-            default      => $this->service->listarPendientes($busqueda !== '' ? $busqueda : null),
-        };
-
-        $metricas = $this->service->getMetricas();
+        $panel = $this->service->obtenerListadoYMetricas($tab, $busqueda !== '' ? $busqueda : null);
+        $presupuestos = $panel['presupuestos'];
+        $metricas = $panel['metricas'];
 
         if (!Auth::isAdmin()) {
             $metricas = [
