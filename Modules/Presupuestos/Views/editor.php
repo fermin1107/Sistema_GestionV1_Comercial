@@ -517,7 +517,7 @@ if ($resumenValidacion['incompleto'] > 0) {
                                     <div class="fields-grid" style="grid-template-columns: 2fr 1fr;">
                                         <div class="field-group">
                                             <label class="field-label"><span>Descripción del Servicio</span></label>
-                                            <input type="text" name="tipologia[<?= $idx ?>][tipo_abertura]" value="<?= htmlspecialchars((string)($t->tipoAbertura ?? ''), ENT_QUOTES) ?>" class="field-input" placeholder="ej. Colocación de aberturas, Flete">
+                                            <input type="text" name="tipologia[<?= $idx ?>][tipo_abertura]" value="<?= htmlspecialchars((string)($t->tipoAbertura ?? ''), ENT_QUOTES) ?>" class="field-input" placeholder="ej. Colocación de aberturas, Flete" oninput="actualizarTituloTipologia(<?= $idx ?>, this.value, 'Servicio')">
                                         </div>
                                         <div class="field-group">
                                             <label class="field-label"><span>Cantidad</span></label>
@@ -1192,6 +1192,72 @@ if ($resumenValidacion['incompleto'] > 0) {
         </fieldset>
     </form>
 
+    <!-- ========================================== -->
+    <!-- SECCIÓN INDEPENDIENTE: ARCHIVOS ADJUNTOS PDF -->
+    <!-- ========================================== -->
+    <section id="seccion-archivos-adjuntos" class="section-panel" style="margin-top: 28px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: var(--radius-lg); padding: 20px 22px; box-shadow: var(--shadow-sm);">
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="width: 36px; height: 36px; border-radius: 8px; background: rgba(242, 140, 0, 0.12); color: #d97706; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                </div>
+                <div>
+                    <h2 style="margin: 0; font-size: 16px; font-weight: 700; color: #0f172a;">Archivos adjuntos</h2>
+                    <p style="margin: 2px 0 0 0; font-size: 12px; color: #64748b;">Fichas PDF exclusivas de este presupuesto (no se incorporan al PDF comercial).</p>
+                </div>
+            </div>
+            <?php if (!$isAnulado && (\App\Core\Auth\Auth::can('presupuestos.editar') || \App\Core\Auth\Auth::isAdmin())): ?>
+                <div>
+                    <input type="file" id="input_adjunto_pdf" accept="application/pdf,.pdf" multiple style="display: none;">
+                    <button type="button" id="btn-subir-ficha-pdf" class="btn btn-primary" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 700; padding: 8px 14px;">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span>Subir ficha PDF</span>
+                    </button>
+                </div>
+            <?php endif; ?>
+        </div>
+
+        <div id="adjuntos-lista" style="display: flex; flex-direction: column; gap: 8px;">
+            <?php if (empty($adjuntosList)): ?>
+                <div id="adjuntos-empty" style="padding: 18px; text-align: center; color: #64748b; font-size: 12.5px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">
+                    No hay fichas PDF adjuntas en este presupuesto.
+                </div>
+            <?php else: ?>
+                <?php foreach ($adjuntosList as $adj): ?>
+                    <?php
+                        $adjId = (int)$adj['id'];
+                        $adjVerUrl = url('/presupuestos/' . urlencode($presupuesto->numero) . '?adjunto=' . $adjId);
+                        $adjDescUrl = url('/presupuestos/' . urlencode($presupuesto->numero) . '?adjunto=' . $adjId . '&download=1');
+                    ?>
+                    <div class="adjunto-item-row" id="adjunto-row-<?= $adjId ?>" data-id="<?= $adjId ?>" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+                            <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: #fee2e2; color: #dc2626; font-size: 10px; font-weight: 800; flex-shrink: 0;">PDF</span>
+                            <div style="min-width: 0;">
+                                <div style="font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-word;"><?= htmlspecialchars((string)$adj['nombre_original'], ENT_QUOTES) ?></div>
+                                <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">
+                                    <?= htmlspecialchars((string)$adj['tamanio_formateado'], ENT_QUOTES) ?>
+                                    <?php if (!empty($adj['created_at'])): ?>
+                                        &bull; <?= htmlspecialchars(date('d/m/Y H:i', strtotime((string)$adj['created_at'])), ENT_QUOTES) ?>
+                                    <?php endif; ?>
+                                    <?php if (!empty($adj['subido_por'])): ?>
+                                        &bull; <?= htmlspecialchars((string)$adj['subido_por'], ENT_QUOTES) ?>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                            <a href="<?= htmlspecialchars($adjVerUrl, ENT_QUOTES) ?>" target="_blank" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Ver</a>
+                            <a href="<?= htmlspecialchars($adjDescUrl, ENT_QUOTES) ?>" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Descargar</a>
+                            <?php if (!$isAnulado && (\App\Core\Auth\Auth::can('presupuestos.editar') || \App\Core\Auth\Auth::isAdmin())): ?>
+                                <button type="button" class="btn btn-outline-danger" onclick="eliminarAdjuntoPdf(<?= $adjId ?>, <?= htmlspecialchars(json_encode((string)$adj['nombre_original']), ENT_QUOTES) ?>)" style="padding: 5px 10px; font-size: 12px; color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.35); background: rgba(239, 68, 68, 0.06); border-radius: 6px; cursor: pointer;">Eliminar</button>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+    </section>
+
     <?php if ($isConfirmado): ?>
         <?php
             $go = $presupuesto->getGestionOperativa();
@@ -1706,6 +1772,9 @@ window.PresupuestoApp = {
     anularUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '/anular')) ?>,
     eliminarUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '/eliminar')) ?>,
     addItemUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=add_item')) ?>,
+    uploadAdjuntoUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=upload_adjunto')) ?>,
+    deleteAdjuntoUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero) . '?action=delete_adjunto')) ?>,
+    adjuntoBaseUrl: <?= json_encode(url('/presupuestos/' . urlencode($presupuesto->numero))) ?>,
     isConfirmado: <?= json_encode($isConfirmado) ?>,
     isAnulado: <?= json_encode($isAnulado) ?>,
     origen: <?= json_encode($presupuesto->origen) ?>,

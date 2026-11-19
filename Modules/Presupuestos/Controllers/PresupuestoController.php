@@ -14,6 +14,7 @@ use App\Modules\Presupuestos\Domain\Presupuesto;
 use App\Modules\Presupuestos\Domain\Tipologia;
 use App\Modules\Presupuestos\Repositories\PresupuestoRepositoryInterface;
 use App\Modules\Presupuestos\Repositories\MySqlPresupuestoRepository;
+use App\Modules\Presupuestos\Services\PresupuestoAdjuntoService;
 use App\Modules\Presupuestos\Services\PresupuestoCobroService;
 
 /**
@@ -83,11 +84,17 @@ class PresupuestoController
             return;
         }
 
-        // 3. Manejo de Acciones POST (Confirmar Alta / Guardar / Restaurar / Cobranza)
+        // 3. Manejo de Acciones POST (Confirmar Alta / Guardar / Restaurar / Cobranza / Adjuntos)
         $action = $_GET['action'] ?? null;
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             Csrf::validateRequest();
             $this->handlePostActions($presupuesto, $action, $id);
+            return;
+        }
+
+        // 3b. Descarga o visualización segura de ficha PDF adjunta al presupuesto
+        if (isset($_GET['adjunto']) && is_numeric($_GET['adjunto'])) {
+            $this->serveAdjunto($presupuesto, (int)$_GET['adjunto'], isset($_GET['download']) && $_GET['download'] === '1');
             return;
         }
 
@@ -137,6 +144,7 @@ class PresupuestoController
         $diagnosticUrl = url('/presupuestos/diagnostico');
 
         $company = $this->company;
+        $adjuntosList = (new PresupuestoAdjuntoService())->listarPorPresupuestoNumero($presupuesto->numero);
         $pageTitle = 'Presupuesto #' . $id . ' &bull; ' . company('nombre_comercial', 'Sistema de Gestión');
         $activeNav = 'presupuestos';
 
@@ -402,6 +410,48 @@ class PresupuestoController
                 ]);
             } else {
                 $this->jsonError('Error al guardar el estado de mail en el archivo JSON.', 500);
+            }
+        }
+
+        if ($action === 'upload_adjunto') {
+            Auth::requirePermission('presupuestos.editar');
+            if ($presupuesto->isAnulado()) {
+                $this->jsonError('No se permite subir archivos adjuntos en un presupuesto ANULADO.', 403);
+            }
+
+            try {
+                $service = new PresupuestoAdjuntoService();
+                $usuario = $_SESSION['user_username'] ?? ($_SESSION['user']['usuario'] ?? null);
+                $adjunto = $service->subirPdf($presupuesto->numero, $_FILES['archivo'] ?? [], is_string($usuario) ? $usuario : null);
+                $this->jsonSuccess('Ficha PDF adjuntada con éxito.', [
+                    'adjunto' => $adjunto,
+                ]);
+            } catch (\Throwable $e) {
+                $this->jsonError($e->getMessage(), 422);
+            }
+        }
+
+        if ($action === 'delete_adjunto') {
+            Auth::requirePermission('presupuestos.editar');
+            if ($presupuesto->isAnulado()) {
+                $this->jsonError('No se permite eliminar archivos adjuntos en un presupuesto ANULADO.', 403);
+            }
+
+            $raw = file_get_contents('php://input');
+            $decoded = json_decode((string)$raw, true);
+            $adjuntoId = (int)($decoded['adjunto_id'] ?? ($_POST['adjunto_id'] ?? ($_GET['adjunto_id'] ?? 0)));
+
+            try {
+                $service = new PresupuestoAdjuntoService();
+                $ok = $service->eliminar($presupuesto->numero, $adjuntoId);
+                if (!$ok) {
+                    $this->jsonError('Archivo adjunto no encontrado para este presupuesto.', 404);
+                }
+                $this->jsonSuccess('Archivo adjunto eliminado.', [
+                    'adjunto_id' => $adjuntoId,
+                ]);
+            } catch (\Throwable $e) {
+                $this->jsonError($e->getMessage(), 422);
             }
         }
 
@@ -698,6 +748,10 @@ class PresupuestoController
                     }
                     if (array_key_exists('tipo_abertura', $tData)) {
                         $t->actualizarCampo('tipo_abertura', $tData['tipo_abertura']);
+                        if ($t->categoriaItem === 'servicio') {
+                            $t->actualizarCampo('tipo_item', $tData['tipo_abertura']);
+                            $t->actualizarCampo('descripcion_original', (string)$tData['tipo_abertura']);
+                        }
                     }
                     if (array_key_exists('cantidad_hojas', $tData)) {
                         $t->actualizarCampo('cantidad_hojas', $tData['cantidad_hojas']);
@@ -988,6 +1042,32 @@ class PresupuestoController
 
         http_response_code(404);
         exit('Imagen no encontrada.');
+    }
+
+    private function serveAdjunto(Presupuesto $presupuesto, int $adjuntoId, bool $download): void
+    {
+        Auth::requirePermission('presupuestos.ver');
+
+        $service = new PresupuestoAdjuntoService();
+        $found = $service->obtenerParaServir($presupuesto->numero, $adjuntoId);
+        if ($found === null) {
+            http_response_code(404);
+            exit('Archivo adjunto no encontrado.');
+        }
+
+        $path = $found['path'];
+        $nombre = str_replace(['"', "\r", "\n"], '', (string)$found['row']['nombre_original']);
+        if ($nombre === '') {
+            $nombre = 'ficha.pdf';
+        }
+
+        header('Content-Type: application/pdf');
+        header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: ' . ($download ? 'attachment' : 'inline') . '; filename="' . $nombre . '"');
+        header('Content-Length: ' . filesize($path));
+        header('Cache-Control: private, max-age=0, must-revalidate');
+        readfile($path);
+        exit;
     }
 
     private function renderNotFound(string $id): void

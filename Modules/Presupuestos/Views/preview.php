@@ -1212,8 +1212,14 @@ $formatCodigoPos = static function (?string $codigo): string {
                             <!-- Descripción / Materiales / Medidas -->
                             <td>
                                 <?php if ($cat === 'accesorio' || $cat === 'servicio' || $cat === 'mampara'): ?>
+                                    <?php
+                                        $tituloLibre = trim((string)($t->tipoAbertura ?? $t->tipoItem ?? ''));
+                                        if ($tituloLibre === '') {
+                                            $tituloLibre = $t->descripcionOriginal !== '' ? $t->descripcionOriginal : ucfirst($cat);
+                                        }
+                                    ?>
                                     <div class="item-title">
-                                        <?= htmlspecialchars($t->descripcionOriginal !== '' ? $t->descripcionOriginal : ($t->tipoItem ?? ucfirst($cat)), ENT_QUOTES) ?>
+                                        <?= htmlspecialchars($tituloLibre, ENT_QUOTES) ?>
                                     </div>
                                     <div class="item-specs" style="color:var(--text-muted); font-size:11.5px;">
                                         <strong>Categoría:</strong> <?= ucfirst($cat) ?>

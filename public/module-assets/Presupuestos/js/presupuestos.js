@@ -598,7 +598,7 @@ function getFormData() {
             color: color,
             vidrio: vidrio,
             categoria_item: categoriaItem,
-            tipo_item: tipoItem,
+            tipo_item: (categoriaItem === 'servicio' && (tipoItem === null || tipoItem === '')) ? tipo : tipoItem,
             espesor: espesor,
             terminacion: terminacion,
             observaciones: obsItem,
@@ -1328,6 +1328,13 @@ function cambiarCategoriaItem(cat) {
     }
 }
 
+function actualizarTituloTipologia(idx, valor, fallback = '') {
+    const titleEl = document.getElementById('title-tipo-' + idx);
+    if (!titleEl) return;
+    const texto = String(valor || '').trim();
+    titleEl.textContent = texto !== '' ? texto : (fallback || 'Ítem');
+}
+
 function recalcularModalItem() {
     const cant = parseFloat(document.getElementById('m_cantidad')?.value) || 0;
     const pu = parseMoney(document.getElementById('m_precio_unitario')?.value) || 0;
@@ -1633,6 +1640,146 @@ async function anularPresupuesto(id) {
 window.eliminarPresupuestoBorrador = eliminarPresupuestoBorrador;
 window.reabrirPresupuesto = reabrirPresupuesto;
 window.anularPresupuesto = anularPresupuesto;
+
+// ==========================================
+// ADJUNTOS PDF POR PRESUPUESTO
+// ==========================================
+document.addEventListener('DOMContentLoaded', function () {
+    const btnSubir = document.getElementById('btn-subir-ficha-pdf');
+    const inputPdf = document.getElementById('input_adjunto_pdf');
+    if (!btnSubir || !inputPdf) return;
+
+    btnSubir.addEventListener('click', function () {
+        inputPdf.value = '';
+        inputPdf.click();
+    });
+
+    inputPdf.addEventListener('change', async function () {
+        const files = Array.from(inputPdf.files || []);
+        if (files.length === 0) return;
+
+        const uploadUrl = window.PresupuestoApp?.uploadAdjuntoUrl;
+        if (!uploadUrl) return;
+
+        btnSubir.disabled = true;
+        try {
+            for (const file of files) {
+                const fd = new FormData();
+                fd.append('archivo', file);
+                fd.append('_csrf_token', window.CSRF_TOKEN || window.PresupuestoApp?.csrfToken || '');
+
+                const resp = await fetch(uploadUrl, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': window.CSRF_TOKEN || window.PresupuestoApp?.csrfToken || ''
+                    },
+                    body: fd
+                });
+                const data = await resp.json();
+                if (!resp.ok || !data.ok || !data.adjunto) {
+                    throw new Error(data.error || data.message || 'No se pudo adjuntar la ficha PDF.');
+                }
+                agregarFilaAdjuntoDom(data.adjunto);
+            }
+            showToast(files.length > 1 ? 'Fichas PDF adjuntadas con éxito.' : 'Ficha PDF adjuntada con éxito.');
+        } catch (err) {
+            showToast(err.message || 'Error al subir la ficha PDF.', true);
+        } finally {
+            btnSubir.disabled = false;
+            inputPdf.value = '';
+        }
+    });
+});
+
+function agregarFilaAdjuntoDom(adj) {
+    const lista = document.getElementById('adjuntos-lista');
+    if (!lista) return;
+    const empty = document.getElementById('adjuntos-empty');
+    if (empty) empty.remove();
+
+    const baseUrl = window.PresupuestoApp?.adjuntoBaseUrl || window.location.pathname;
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const verUrl = baseUrl + sep + 'adjunto=' + encodeURIComponent(adj.id);
+    const descUrl = verUrl + '&download=1';
+
+    const row = document.createElement('div');
+    row.className = 'adjunto-item-row';
+    row.id = 'adjunto-row-' + adj.id;
+    row.dataset.id = String(adj.id);
+    row.style.cssText = 'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;';
+
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const metaParts = [esc(adj.tamanio_formateado || '')];
+    if (adj.created_at) metaParts.push(esc(adj.created_at));
+    if (adj.subido_por) metaParts.push(esc(adj.subido_por));
+
+    const canDelete = !window.PresupuestoApp?.isAnulado;
+    const delBtnHtml = canDelete
+        ? `<button type="button" class="btn btn-outline-danger" data-del-id="${adj.id}" style="padding: 5px 10px; font-size: 12px; color: #dc2626; border: 1px solid rgba(220, 38, 38, 0.35); background: rgba(239, 68, 68, 0.06); border-radius: 6px; cursor: pointer;">Eliminar</button>`
+        : '';
+
+    row.innerHTML = `
+        <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+            <span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 6px; background: #fee2e2; color: #dc2626; font-size: 10px; font-weight: 800; flex-shrink: 0;">PDF</span>
+            <div style="min-width: 0;">
+                <div style="font-size: 13px; font-weight: 700; color: #0f172a; word-break: break-word;">${esc(adj.nombre_original)}</div>
+                <div style="font-size: 11.5px; color: #64748b; margin-top: 2px;">${metaParts.filter(Boolean).join(' &bull; ')}</div>
+            </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+            <a href="${esc(verUrl)}" target="_blank" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Ver</a>
+            <a href="${esc(descUrl)}" class="btn btn-secondary" style="padding: 5px 10px; font-size: 12px;">Descargar</a>
+            ${delBtnHtml}
+        </div>
+    `;
+
+    const delBtn = row.querySelector('[data-del-id]');
+    if (delBtn) {
+        delBtn.addEventListener('click', () => eliminarAdjuntoPdf(adj.id, adj.nombre_original));
+    }
+
+    lista.prepend(row);
+}
+
+async function eliminarAdjuntoPdf(adjuntoId, nombre) {
+    if (!window.confirm('¿Desea eliminar la ficha PDF "' + (nombre || 'adjunto') + '"?')) {
+        return;
+    }
+    const delUrl = window.PresupuestoApp?.deleteAdjuntoUrl;
+    if (!delUrl) return;
+
+    try {
+        const resp = await fetch(delUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRF-TOKEN': window.CSRF_TOKEN || window.PresupuestoApp?.csrfToken || ''
+            },
+            body: JSON.stringify({
+                adjunto_id: adjuntoId,
+                _csrf_token: window.CSRF_TOKEN || window.PresupuestoApp?.csrfToken || ''
+            })
+        });
+        const data = await resp.json();
+        if (!resp.ok || !data.ok) {
+            throw new Error(data.error || data.message || 'No se pudo eliminar el adjunto.');
+        }
+        const row = document.getElementById('adjunto-row-' + adjuntoId);
+        if (row) row.remove();
+
+        const lista = document.getElementById('adjuntos-lista');
+        if (lista && lista.querySelectorAll('.adjunto-item-row').length === 0) {
+            lista.innerHTML = '<div id="adjuntos-empty" style="padding: 18px; text-align: center; color: #64748b; font-size: 12.5px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;">No hay fichas PDF adjuntas en este presupuesto.</div>';
+        }
+        showToast('Archivo adjunto eliminado.');
+    } catch (err) {
+        showToast(err.message || 'Error al eliminar el archivo adjunto.', true);
+    }
+}
+
+window.eliminarAdjuntoPdf = eliminarAdjuntoPdf;
 
 
 
