@@ -139,10 +139,7 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $stmt = $this->pdo->query("SELECT * FROM `presupuestos` ORDER BY `id` DESC");
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $presupuestos = [];
-        foreach ($rows as $row) {
-            $presupuestos[] = $this->hydratePresupuesto($row);
-        }
+        $presupuestos = $this->hydratePresupuestosBatch($rows);
 
         $this->sortPresupuestos($presupuestos);
         return $presupuestos;
@@ -179,10 +176,7 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $stmt->execute($params);
         $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-        $presupuestos = [];
-        foreach ($rows as $row) {
-            $presupuestos[] = $this->hydratePresupuesto($row);
-        }
+        $presupuestos = $this->hydratePresupuestosBatch($rows);
 
         $this->sortPresupuestos($presupuestos);
         return $presupuestos;
@@ -767,7 +761,100 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
     // MÉTODOS AUXILIARES DE HIDRATACIÓN Y SINCRONIZACIÓN
     // -------------------------------------------------------------------------
 
-    private function hydratePresupuesto(array $row): Presupuesto
+    /**
+     * Hidrata un conjunto de presupuestos en lote para evitar consultas N+1
+     * en cobros, tipologías y componentes, manteniendo equivalencia exacta con hydratePresupuesto().
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, Presupuesto>
+     */
+    private function hydratePresupuestosBatch(array $rows): array
+    {
+        if (empty($rows)) {
+            return [];
+        }
+
+        $presupuestoIds = [];
+        foreach ($rows as $r) {
+            $pid = (int)$r['id'];
+            $presupuestoIds[$pid] = $pid;
+        }
+        $pidList = array_values($presupuestoIds);
+
+        // Precargar cobros por presupuesto_id en lotes de hasta 500 IDs
+        $cobrosByPid = [];
+        foreach (array_chunk($pidList, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $stmtCob = $this->pdo->prepare(
+                "SELECT * FROM `presupuesto_cobros` WHERE `presupuesto_id` IN ({$placeholders}) ORDER BY `presupuesto_id` ASC, `fecha` ASC, `id` ASC"
+            );
+            $stmtCob->execute($chunk);
+            foreach ($stmtCob->fetchAll(PDO::FETCH_ASSOC) as $rc) {
+                $cobrosByPid[(int)$rc['presupuesto_id']][] = $rc;
+            }
+        }
+
+        // Precargar tipologías por presupuesto_id en lotes de hasta 500 IDs
+        $tipsByPid = [];
+        $tipIds = [];
+        foreach (array_chunk($pidList, 500) as $chunk) {
+            $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+            $stmtTip = $this->pdo->prepare(
+                "SELECT * FROM `presupuesto_tipologias` WHERE `presupuesto_id` IN ({$placeholders}) ORDER BY `presupuesto_id` ASC, `orden` ASC, `id` ASC"
+            );
+            $stmtTip->execute($chunk);
+            foreach ($stmtTip->fetchAll(PDO::FETCH_ASSOC) as $rt) {
+                $pid = (int)$rt['presupuesto_id'];
+                $tid = (int)$rt['id'];
+                $tipsByPid[$pid][] = $rt;
+                $tipIds[$tid] = $tid;
+            }
+        }
+
+        // Precargar componentes por presupuesto_tipologia_id en lotes de hasta 500 IDs
+        $compsByTipId = [];
+        if (!empty($tipIds)) {
+            foreach (array_chunk(array_values($tipIds), 500) as $chunk) {
+                $placeholders = implode(',', array_fill(0, count($chunk), '?'));
+                $stmtComp = $this->pdo->prepare(
+                    "SELECT * FROM `presupuesto_componentes` WHERE `presupuesto_tipologia_id` IN ({$placeholders}) ORDER BY `presupuesto_tipologia_id` ASC, `orden` ASC, `id` ASC"
+                );
+                $stmtComp->execute($chunk);
+                foreach ($stmtComp->fetchAll(PDO::FETCH_ASSOC) as $rcm) {
+                    $compsByTipId[(int)$rcm['presupuesto_tipologia_id']][] = $rcm;
+                }
+            }
+        }
+
+        // Calentar detección de columnas extendidas una sola vez antes del bucle
+        $this->supportsCobrosExtendidos();
+
+        $presupuestos = [];
+        foreach ($rows as $row) {
+            $pid = (int)$row['id'];
+            $presupuestos[] = $this->hydratePresupuesto(
+                $row,
+                $cobrosByPid[$pid] ?? [],
+                $tipsByPid[$pid] ?? [],
+                $compsByTipId
+            );
+        }
+
+        return $presupuestos;
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     * @param array<int, array<string, mixed>>|null $preloadedCobros
+     * @param array<int, array<string, mixed>>|null $preloadedTipologias
+     * @param array<int, array<int, array<string, mixed>>>|null $preloadedComponentesByTipId
+     */
+    private function hydratePresupuesto(
+        array $row,
+        ?array $preloadedCobros = null,
+        ?array $preloadedTipologias = null,
+        ?array $preloadedComponentesByTipId = null
+    ): Presupuesto
     {
         $presupuestoId = (int)$row['id'];
 
@@ -812,9 +899,13 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         ];
 
         // 4. Hidratar Cobros / Gestión Operativa
-        $stmtCobros = $this->pdo->prepare("SELECT * FROM `presupuesto_cobros` WHERE `presupuesto_id` = :pid ORDER BY `fecha` ASC, `id` ASC");
-        $stmtCobros->execute(['pid' => $presupuestoId]);
-        $rowsCobros = $stmtCobros->fetchAll(PDO::FETCH_ASSOC);
+        if ($preloadedCobros !== null) {
+            $rowsCobros = $preloadedCobros;
+        } else {
+            $stmtCobros = $this->pdo->prepare("SELECT * FROM `presupuesto_cobros` WHERE `presupuesto_id` = :pid ORDER BY `fecha` ASC, `id` ASC");
+            $stmtCobros->execute(['pid' => $presupuestoId]);
+            $rowsCobros = $stmtCobros->fetchAll(PDO::FETCH_ASSOC);
+        }
 
         $ext = $this->supportsCobrosExtendidos();
         $cobros = [];
@@ -844,18 +935,26 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
         $gestionOperativa = new GestionOperativa(cobros: $cobros);
 
         // 5. Hidratar Tipologías y Componentes
-        $stmtTips = $this->pdo->prepare("SELECT * FROM `presupuesto_tipologias` WHERE `presupuesto_id` = :pid ORDER BY `orden` ASC");
-        $stmtTips->execute(['pid' => $presupuestoId]);
-        $rowsTips = $stmtTips->fetchAll(PDO::FETCH_ASSOC);
+        if ($preloadedTipologias !== null) {
+            $rowsTips = $preloadedTipologias;
+        } else {
+            $stmtTips = $this->pdo->prepare("SELECT * FROM `presupuesto_tipologias` WHERE `presupuesto_id` = :pid ORDER BY `orden` ASC");
+            $stmtTips->execute(['pid' => $presupuestoId]);
+            $rowsTips = $stmtTips->fetchAll(PDO::FETCH_ASSOC);
+        }
 
         $tipologias = [];
         foreach ($rowsTips as $rt) {
             $tipologiaId = (int)$rt['id'];
 
             // Hidratar Componentes
-            $stmtComps = $this->pdo->prepare("SELECT * FROM `presupuesto_componentes` WHERE `presupuesto_tipologia_id` = :tid ORDER BY `orden` ASC");
-            $stmtComps->execute(['tid' => $tipologiaId]);
-            $rowsComps = $stmtComps->fetchAll(PDO::FETCH_ASSOC);
+            if ($preloadedComponentesByTipId !== null) {
+                $rowsComps = $preloadedComponentesByTipId[$tipologiaId] ?? [];
+            } else {
+                $stmtComps = $this->pdo->prepare("SELECT * FROM `presupuesto_componentes` WHERE `presupuesto_tipologia_id` = :tid ORDER BY `orden` ASC");
+                $stmtComps->execute(['tid' => $tipologiaId]);
+                $rowsComps = $stmtComps->fetchAll(PDO::FETCH_ASSOC);
+            }
 
             $componentes = [];
             foreach ($rowsComps as $rcm) {
