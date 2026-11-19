@@ -18,10 +18,22 @@ class Auth
     private static ?UsuarioRepositoryInterface $userRepo = null;
     private static ?array $mockUser = null;
     private static bool $hasMockUser = false;
+    private static ?bool $checkedResult = null;
+    private static ?string $checkedUserId = null;
+    /** @var array<string, array<string>> */
+    private static array $permissionsCache = [];
+
+    public static function clearRuntimeCache(): void
+    {
+        self::$checkedResult = null;
+        self::$checkedUserId = null;
+        self::$permissionsCache = [];
+    }
 
     public static function setRepository(UsuarioRepositoryInterface $repo): void
     {
         self::$userRepo = $repo;
+        self::clearRuntimeCache();
     }
 
     public static function getRepository(): UsuarioRepositoryInterface
@@ -85,6 +97,7 @@ class Auth
             'empresa_id' => $user->empresaId ?? 1,
             'activo'     => $user->activo,
         ]);
+        self::clearRuntimeCache();
 
         return true;
     }
@@ -96,6 +109,7 @@ class Auth
     {
         self::$mockUser = null;
         self::$hasMockUser = false;
+        self::clearRuntimeCache();
         SessionManager::destroy();
     }
 
@@ -112,12 +126,18 @@ class Auth
         self::startSession();
         $user = SessionManager::get('auth_user');
         if (!is_array($user) || empty($user['id'])) {
+            self::clearRuntimeCache();
             return false;
+        }
+
+        $sessionUserId = (string)$user['id'];
+        if (self::$checkedResult !== null && self::$checkedUserId === $sessionUserId) {
+            return self::$checkedResult;
         }
 
         // VALIDACIÓN EN TIEMPO REAL: comprobar que el usuario siga activo en base de datos
         $repo = self::getRepository();
-        $dbUser = $repo->getById((string)$user['id']);
+        $dbUser = $repo->getById($sessionUserId);
 
         if ($dbUser === null || !$dbUser->activo) {
             // Usuario desactivado o eliminado por un administrador: invalidar sesión de inmediato
@@ -152,7 +172,11 @@ class Auth
 
         if ($needsSync) {
             SessionManager::set('auth_user', $user);
+            self::$permissionsCache = [];
         }
+
+        self::$checkedUserId = $sessionUserId;
+        self::$checkedResult = true;
 
         return true;
     }
@@ -286,9 +310,15 @@ class Auth
                 return self::$mockUser['permisos'];
             }
             if (!empty(self::$mockUser['rol_id'])) {
+                $mockKey = 'mock_role:' . (int)self::$mockUser['rol_id'];
+                if (array_key_exists($mockKey, self::$permissionsCache)) {
+                    return self::$permissionsCache[$mockKey];
+                }
                 $repo = self::getRepository();
                 if ($repo instanceof MySqlUsuarioRepository) {
-                    return $repo->getPermisosPorRol((int)self::$mockUser['rol_id']);
+                    $resolved = $repo->getPermisosPorRol((int)self::$mockUser['rol_id']);
+                    self::$permissionsCache[$mockKey] = $resolved;
+                    return $resolved;
                 }
             }
             return [];
@@ -299,24 +329,28 @@ class Auth
             return [];
         }
 
+        $cacheKey = 'u:' . (string)($u['id'] ?? '') . ':r:' . (string)($u['rol_id'] ?? '') . ':rc:' . (string)($u['rol_codigo'] ?? ($u['rol'] ?? ''));
+        if (array_key_exists($cacheKey, self::$permissionsCache)) {
+            return self::$permissionsCache[$cacheKey];
+        }
+
+        $resolvedPerms = [];
         $repo = self::getRepository();
         if ($repo instanceof MySqlUsuarioRepository && !empty($u['id']) && is_numeric($u['id'])) {
             $userPerms = $repo->getPermisosPorUsuario((int)$u['id']);
             if (!empty($userPerms)) {
+                self::$permissionsCache[$cacheKey] = $userPerms;
                 return $userPerms;
             }
         }
 
         $rolId = $u['rol_id'] ?? null;
-        if ($rolId === null) {
-            return [];
+        if ($rolId !== null && $repo instanceof MySqlUsuarioRepository) {
+            $resolvedPerms = $repo->getPermisosPorRol((int)$rolId);
         }
 
-        if ($repo instanceof MySqlUsuarioRepository) {
-            return $repo->getPermisosPorRol((int)$rolId);
-        }
-
-        return [];
+        self::$permissionsCache[$cacheKey] = $resolvedPerms;
+        return $resolvedPerms;
     }
 
     /**
@@ -328,6 +362,7 @@ class Auth
     {
         self::$mockUser = $user;
         self::$hasMockUser = ($user !== null);
+        self::clearRuntimeCache();
         self::startSession(true);
         if ($user === null) {
             SessionManager::remove('auth_user');
