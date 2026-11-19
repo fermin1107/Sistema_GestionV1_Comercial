@@ -183,6 +183,49 @@ class MySqlPresupuestoRepository implements PresupuestoRepositoryInterface
     }
 
     /**
+     * Obtiene únicamente el presupuesto más reciente aplicando exactamente el mismo
+     * criterio de ordenamiento numérico/lexicográfico que sortPresupuestos(),
+     * sin hidratar el historial completo en memoria.
+     */
+    public function getLatest(): ?Presupuesto
+    {
+        $stmt = $this->pdo->query("SELECT `id`, `numero` FROM `presupuestos`");
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if (empty($rows)) {
+            return null;
+        }
+
+        $bestId = null;
+        $bestNumInt = null;
+        $bestNumStr = '';
+
+        foreach ($rows as $r) {
+            $numStr = (string)($r['numero'] ?? '');
+            $numInt = is_numeric($numStr) ? (int)$numStr : (int)preg_replace('/[^0-9]/', '', $numStr);
+
+            if (
+                $bestId === null ||
+                $numInt > $bestNumInt ||
+                ($numInt === $bestNumInt && strcmp($numStr, $bestNumStr) > 0)
+            ) {
+                $bestId = (int)$r['id'];
+                $bestNumInt = $numInt;
+                $bestNumStr = $numStr;
+            }
+        }
+
+        if ($bestId === null) {
+            return null;
+        }
+
+        $stmtFull = $this->pdo->prepare("SELECT * FROM `presupuestos` WHERE `id` = :id LIMIT 1");
+        $stmtFull->execute(['id' => $bestId]);
+        $row = $stmtFull->fetch(PDO::FETCH_ASSOC);
+
+        return $row ? $this->hydratePresupuesto($row) : null;
+    }
+
+    /**
      * Guarda el estado actual del presupuesto completo de forma atómica en MySQL.
      */
     public function save(Presupuesto $presupuesto): bool

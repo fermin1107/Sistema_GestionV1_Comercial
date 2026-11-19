@@ -19,8 +19,7 @@ class DashboardController
         $company = company();
 
         $repo = new MySqlPresupuestoRepository();
-        $presupuestosRecientes = $repo->search(null, 'todos');
-        $ultimoPresupuesto = $presupuestosRecientes[0] ?? null;
+        $ultimoPresupuesto = $repo->getLatest();
 
         $presupuestoNumero = $ultimoPresupuesto ? $ultimoPresupuesto->numero : null;
         $presupuestoEstado = $ultimoPresupuesto ? $ultimoPresupuesto->estado : null;
