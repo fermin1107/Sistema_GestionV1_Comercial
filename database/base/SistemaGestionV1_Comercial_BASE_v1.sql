@@ -1444,7 +1444,7 @@ CREATE TABLE `ventas_numerador` (
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Tabla: empresas (1 registros)
-INSERT INTO `empresas` (`id`, `nombre_fantasia`, `nombre_corto`, `razon_social`, `cuit`, `condicion_iva`, `direccion`, `telefono`, `email`, `sitio_web`, `slogan`, `logo_path`, `moneda`, `simbolo_moneda`, `condiciones_comerciales_default_json`, `activo`) VALUES (1, 'Sistema Gestión Comercial', 'Comercial', 'Pendiente de Configuración', NULL, NULL, NULL, NULL, NULL, NULL, 'Sistema Integral de Gestión Comercial', NULL, 'ARS', '$', NULL, 1);
+INSERT INTO `empresas` (`id`, `nombre_fantasia`, `nombre_corto`, `razon_social`, `cuit`, `condicion_iva`, `direccion`, `telefono`, `email`, `web`, `slogan`, `logo_path`, `moneda`, `simbolo_moneda`, `condiciones_comerciales_default_json`, `activo`) VALUES (1, 'Sistema Gestión Comercial', 'Comercial', 'Pendiente de Configuración', NULL, NULL, NULL, NULL, NULL, NULL, 'Sistema Integral de Gestión Comercial', NULL, 'ARS', '$', NULL, 1);
 
 -- Tabla: permisos (42 registros)
 INSERT INTO `permisos` (`id`, `codigo`, `modulo`, `descripcion`) VALUES (2, 'clientes.ver', 'clientes', 'Ver listado y detalle de clientes');
