@@ -48,7 +48,7 @@ config/database_local.php
 *.temp
 *.log
 *.sql
-!database/base/*.sql
+# !database/base/*.sql (reemplazado por excepcion especifica)
 /scratch/
 
 # ==========================================
@@ -86,6 +86,7 @@ storage/lista_precios/temp/*
 .env
 .env.*
 *.sql
+!database/base/SistemaGestionV1_Comercial_BASE_v1.sql
 *.zip
 *.rar
 *.7z
